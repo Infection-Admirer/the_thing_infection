@@ -171,7 +171,12 @@ end
 
 function ENT:RunBehaviour()
 	while IsValid(self) do
-		if not self:GetIsTransformed() then
+		if THE_THING.IsAIDisabled and THE_THING.IsAIDisabled() then
+			self.loco:SetDesiredSpeed(0)
+			self.loco:SetVelocity(vector_origin)
+			self:PlaySafeActivity({ ACT_IDLE })
+			coroutine.wait(0.2)
+		elseif not self:GetIsTransformed() then
 			-- Docile kennel stalking phase: erupts when aggressive mode is on, burning, or isolated with prey
 			if self:IsOnFire() or THE_THING.CVars.AggressiveMode:GetBool() then
 				self:TriggerEruption(self:FindNearestPrey(900))

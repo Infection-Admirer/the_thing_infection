@@ -159,6 +159,7 @@ end)
 
 -- Allow NPCs wearing damaged Hazmat suits (Bio-Seal < 75%) to find & apply unowned Patch Tape on the ground!
 timer.Create("TheThing_NPCHazmatRepairLoop", 1.2, 0, function()
+	if THE_THING.IsAIDisabled and THE_THING.IsAIDisabled() then return end
 	local patches = {}
 	for _, p in ipairs(ents.FindByClass("weapon_thing_hazmatpatch")) do
 		if IsValid(p) and not IsValid(p:GetOwner()) then

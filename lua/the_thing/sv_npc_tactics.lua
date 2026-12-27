@@ -349,6 +349,7 @@ end
 
 -- 1. FAST LOOP (0.22s): NPC Flamethrower firing at Things & out-of-CQC corpse burning!
 timer.Create("TheThing_NPCFlamethrowerLoop", 0.22, 0, function()
+	if THE_THING.IsAIDisabled and THE_THING.IsAIDisabled() then return end
 	local activeThings = {}
 	for cls, _ in pairs(THE_THING.Config.ThingClasses) do
 		for _, t in ipairs(ents.FindByClass(cls)) do
@@ -428,6 +429,7 @@ end)
 
 -- 2. TACTICAL LOOP (0.85s): Combine-Resistance Truce, Shoot Explosives Near Things, Panic/Comfort, and Auto-Roam Doors!
 timer.Create("TheThing_NPCTacticsLoop", 0.85, 0, function()
+	if THE_THING.IsAIDisabled and THE_THING.IsAIDisabled() then return end
 	local now = CurTime()
 
 	-- Gather active revealed Things
@@ -822,6 +824,7 @@ end)
 --    - Outpost Trappers crouch neatly underneath armed Laser Mines & Tripwire Flame Traps!
 --    - Other uninfected NPCs spot armed traps ahead and actively steer around them!
 timer.Create("TheThing_NPCTrapAvoidLoop", 0.35, 0, function()
+	if THE_THING.IsAIDisabled and THE_THING.IsAIDisabled() then return end
 	local now = CurTime()
 	local traps = {}
 	for _, cls in ipairs({ "ent_thing_lasermine", "ent_thing_flametrap" }) do

@@ -166,7 +166,13 @@ end
 
 function ENT:RunBehaviour()
 	while IsValid(self) do
-		if self:GetIsFrozen() then
+		if THE_THING.IsAIDisabled and THE_THING.IsAIDisabled() then
+			self.loco:SetDesiredSpeed(0)
+			self.loco:SetVelocity(vector_origin)
+			self:PlaySafeActivity({ ACT_IDLE })
+			self.UnobservedSince = CurTime()
+			coroutine.wait(0.25)
+		elseif self:GetIsFrozen() then
 			self.loco:SetDesiredSpeed(0)
 			self:PlaySafeActivity({ ACT_IDLE })
 			if self:IsAnyoneWatching() then

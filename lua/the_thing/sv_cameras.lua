@@ -312,6 +312,7 @@ function THE_THING.RecordConsoleAlert(cam, alertType, suspect, alertPos)
 end
 
 function THE_THING.DispatchSecurityOfficerToAlert(npc, rec, alert)
+	if THE_THING.IsAIDisabled and THE_THING.IsAIDisabled() then return false end
 	if not IsValid(npc) or npc:Health() <= 0 or not rec or not (THE_THING.IsSecurityRole and THE_THING.IsSecurityRole(rec.role) or rec.role == "security") or not alert then return false end
 	if THE_THING.IsInfected and THE_THING.IsInfected(npc) then return false end
 

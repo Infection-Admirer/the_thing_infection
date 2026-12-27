@@ -175,6 +175,11 @@ end
 -- Smoothly suspend & swing the limbless Thing through mid-air on its 3 taut ceiling grapple hooks!
 function ENT:UpdateCeilingHangMotion(goalPos, dt)
 	if not SERVER or not self:GetIsHanging() then return end
+	if THE_THING.IsAIDisabled and THE_THING.IsAIDisabled() then
+		if self.loco and self.loco.SetGravity then self.loco:SetGravity(0) end
+		if self.loco then self.loco:SetVelocity(vector_origin) end
+		return
+	end
 	dt = dt or FrameTime()
 
 	-- Drop down if burning!
@@ -391,6 +396,13 @@ function ENT:RunBehaviour()
 	while IsValid(self) do
 		if self:Health() <= 0 then return end
 		self.loco:SetDesiredSpeed(0)
+		if THE_THING.IsAIDisabled and THE_THING.IsAIDisabled() then
+			self.HangGoalPos = nil
+			self.loco:SetVelocity(vector_origin)
+			self:PlaySafeActivity({ ACT_IDLE })
+			coroutine.wait(0.2)
+			continue
+		end
 
 		if not IsValid(self.Enemy) or not self:IsValidPrey(self.Enemy) then
 			self.Enemy = self:FindNearestPrey(1600)

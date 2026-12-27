@@ -413,6 +413,7 @@ end)
 --   - Track alone-pairs for disappearance suspicion
 --   - Trusted allies share warnings (NPC-to-NPC gossip!)
 timer.Create("TheThing_TrustBehaviorLoop", 1.0, 0, function()
+	if THE_THING.IsAIDisabled and THE_THING.IsAIDisabled() then return end
 	local now = CurTime()
 	local ignorePlayers = THE_THING.ShouldIgnorePlayers and THE_THING.ShouldIgnorePlayers() or false
 

@@ -188,6 +188,13 @@ function ENT:RunBehaviour()
 
 	while IsValid(self) do
 		if self:Health() <= 0 then return end
+		if THE_THING.IsAIDisabled and THE_THING.IsAIDisabled() then
+			self.loco:SetDesiredSpeed(0)
+			self.loco:SetVelocity(vector_origin)
+			self:PlaySafeActivity({ ACT_IDLE })
+			coroutine.wait(0.2)
+			continue
+		end
 
 		-- Check for immediate un-suited ambush opportunity!
 		local opportunity = nil

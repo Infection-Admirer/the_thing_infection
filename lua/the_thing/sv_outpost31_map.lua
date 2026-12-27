@@ -759,6 +759,7 @@ end
 
 timer.Create("TheThing_NPCKennelBoltLoop", 0.65, 0, function()
 	if not IsOutpost31() or not SpecialFeaturesEnabled() or THE_THING.OutpostKennelBolted then return end
+	if THE_THING.IsAIDisabled and THE_THING.IsAIDisabled() then return end
 
 	local gateExists, gateSmashed = false, false
 	for _, gate in ipairs(ents.FindByName("outpost_kennel_gate")) do

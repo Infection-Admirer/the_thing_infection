@@ -447,6 +447,11 @@ function ENT:FeedOnCorpse(rag)
 	local deadline = CurTime() + 7.5
 
 	while IsValid(self) and IsValid(rag) and CurTime() < deadline do
+		if THE_THING.IsAIDisabled and THE_THING.IsAIDisabled() then
+			self.loco:SetDesiredSpeed(0)
+			self.loco:SetVelocity(vector_origin)
+			return
+		end
 		if rag:IsOnFire() or not THE_THING.EdibleCorpses[rag] then return end
 		-- Abort feeding if active prey gets close!
 		local closePrey = self:FindNearestPrey(340)
@@ -999,6 +1004,11 @@ function ENT:RunFirePanicIfBurning()
 
 	self.loco:SetDesiredSpeed((self.RunSpeed or 280) * 1.12)
 	while IsValid(self) and self:Health() > 0 and self:IsOnFire() and CurTime() < panicEnd do
+		if THE_THING.IsAIDisabled and THE_THING.IsAIDisabled() then
+			self.loco:SetDesiredSpeed(0)
+			self.loco:SetVelocity(vector_origin)
+			return false
+		end
 		-- Zigzag wildly away from flames/attacker while screaming
 		local jitter = Vector(math.sin(CurTime() * 11) * 0.45, math.cos(CurTime() * 9) * 0.45, 0)
 		local goal = self:GetPos() + (fleeDir + jitter):GetNormalized() * 180
@@ -1186,6 +1196,11 @@ function ENT:ChaseStep(target, runSpeed, stopDist)
 	local startTime = CurTime()
 
 	while IsValid(self) and IsValid(target) and self:IsValidPrey(target) do
+		if THE_THING.IsAIDisabled and THE_THING.IsAIDisabled() then
+			self.loco:SetDesiredSpeed(0)
+			self.loco:SetVelocity(vector_origin)
+			return "ai_disabled"
+		end
 		if self.IsEvolving then return "evolving" end
 		if self:RunFirePanicIfBurning() then return "recheck" end
 
@@ -1925,6 +1940,11 @@ function ENT:InvestigateLastKnownSpot(maxDuration)
 	local invEnd = math.min(self.InvestigateUntil, CurTime() + (maxDuration or 5.0))
 
 	while IsValid(self) and CurTime() < invEnd and self.InvestigatePos do
+		if THE_THING.IsAIDisabled and THE_THING.IsAIDisabled() then
+			self.loco:SetDesiredSpeed(0)
+			self.loco:SetVelocity(vector_origin)
+			return false
+		end
 		if self.ShouldHideFromThreats and self:ShouldHideFromThreats() then return false end
 		if self:RunFirePanicIfBurning() then return false end
 
@@ -2043,7 +2063,12 @@ end
 
 function ENT:RunBehaviour()
 	while IsValid(self) do
-		if self.ThingVentCrawling then
+		if THE_THING.IsAIDisabled and THE_THING.IsAIDisabled() then
+			self.loco:SetDesiredSpeed(0)
+			self.loco:SetVelocity(vector_origin)
+			self:PlaySafeActivity({ ACT_IDLE })
+			coroutine.wait(0.2)
+		elseif self.ThingVentCrawling then
 			self.loco:SetDesiredSpeed(0)
 			self:PlaySafeActivity({ ACT_WALK_CROUCH, ACT_WALK, ACT_IDLE })
 			coroutine.yield()
@@ -2127,6 +2152,11 @@ function ENT:RunBehaviour()
 
 					local wanderEnd = CurTime() + math.Rand(2.0, 4.0)
 					while IsValid(self) and CurTime() < wanderEnd do
+						if THE_THING.IsAIDisabled and THE_THING.IsAIDisabled() then
+							self.loco:SetDesiredSpeed(0)
+							self.loco:SetVelocity(vector_origin)
+							break
+						end
 						local prey = self:FindNearestPrey(1100)
 						if IsValid(prey) then
 							self.Enemy = prey

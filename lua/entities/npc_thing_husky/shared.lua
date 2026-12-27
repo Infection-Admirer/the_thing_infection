@@ -56,6 +56,11 @@ function ENT:MoveSimple(goalPos, speed, maxDur)
 	end
 
 	while IsValid(self) and CurTime() < endTime do
+		if THE_THING.IsAIDisabled and THE_THING.IsAIDisabled() then
+			self.loco:SetDesiredSpeed(0)
+			self.loco:SetVelocity(vector_origin)
+			return false
+		end
 		if self:GetPos():DistToSqr(goalPos) < (42 * 42) then
 			return true
 		end
@@ -128,6 +133,13 @@ end
 
 function ENT:RunBehaviour()
 	while IsValid(self) do
+		if THE_THING.IsAIDisabled and THE_THING.IsAIDisabled() then
+			self.loco:SetDesiredSpeed(0)
+			self.loco:SetVelocity(vector_origin)
+			self:PlayHuskyAct(ACT_IDLE)
+			coroutine.wait(0.2)
+			continue
+		end
 		local myPos = self:GetPos()
 
 		-- Uninfected Huskies react to revealed Things: fight small/weak Things or defend allies, flee apex Things!

@@ -414,6 +414,15 @@ end
 hook.Add("Think", "TheThing_VentCrawlerThink", function()
 	local dt = FrameTime()
 	if dt <= 0 or dt > 0.15 then dt = 0.015 end
+	if THE_THING.IsAIDisabled and THE_THING.IsAIDisabled() then
+		for ent, rec in pairs(THE_THING.ActiveVentCrawlers) do
+			if IsValid(ent) then
+				rec.startedAt = (rec.startedAt or CurTime()) + dt
+				if ent.loco then ent.loco:SetVelocity(vector_origin) end
+			end
+		end
+		return
+	end
 	local now = CurTime()
 
 	for ent, rec in pairs(THE_THING.ActiveVentCrawlers) do
@@ -483,6 +492,7 @@ end)
 
 timer.Create("TheThing_VentDecisionLoop", 0.9, 0, function()
 	if not IsOutpost31() then return end
+	if THE_THING.IsAIDisabled and THE_THING.IsAIDisabled() then return end
 	local now = CurTime()
 
 	local activeThings = {}

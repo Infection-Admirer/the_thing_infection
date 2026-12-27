@@ -904,6 +904,7 @@ end
 -- Fast 0.15s investigation tracker: NPCs sprint rapidly to the sound, open closed doors ahead of arrival (96u),
 -- and immediately catch & expose the Thing if they burst in during the assimilation or right over the fresh blood (< 2.2s)!
 timer.Create("TheThing_SilentHearInvestigateLoop", 0.15, 0, function()
+	if THE_THING.IsAIDisabled and THE_THING.IsAIDisabled() then return end
 	local now = CurTime()
 	for npc, rec in pairs(THE_THING.InvestigatingNPCs) do
 		if not IsValid(npc) or npc:Health() <= 0 or now >= rec.endTime or THE_THING.IsInfected(npc) then
@@ -1551,6 +1552,7 @@ end
 
 -- Core Stealth Infiltration AI loop for Disguised Imitation NPCs
 timer.Create("TheThing_StealthInfiltrationLoop", 0.65, 0, function()
+	if THE_THING.IsAIDisabled and THE_THING.IsAIDisabled() then return end
 	local now = CurTime()
 	local aggressive = THE_THING.CVars.AggressiveMode:GetBool()
 	local witnessRadius = THE_THING.CVars.WitnessRadius:GetFloat()
@@ -1725,6 +1727,7 @@ end)
 
 -- Active Ground-Fire Avoidance for all Human & Combine NPCs (steer cleanly away from ent_thing_fire_patch / env_fire!)
 timer.Create("TheThing_NPCFireAvoidLoop", 0.45, 0, function()
+	if THE_THING.IsAIDisabled and THE_THING.IsAIDisabled() then return end
 	local fires = {}
 	for _, cls in ipairs({ "ent_thing_fire_patch", "env_fire" }) do
 		for _, f in ipairs(ents.FindByClass(cls)) do
@@ -1967,6 +1970,7 @@ end)
 
 -- Periodic awareness pulse so armed uninfected NPCs react quickly to active Things & transformed players they spot
 timer.Create("TheThing_WitnessAwarenessLoop", 0.5, 0, function()
+	if THE_THING.IsAIDisabled and THE_THING.IsAIDisabled() then return end
 	for cls, _ in pairs(THE_THING.Config.ThingClasses) do
 		for _, thing in ipairs(ents.FindByClass(cls)) do
 			if IsValid(thing) and thing:Health() > 0 then

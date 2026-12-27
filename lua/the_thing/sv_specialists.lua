@@ -589,6 +589,7 @@ end
 
 -- Dedicated fast 0.35s movement & door-opening loop for Security Officers rushing or returning to the console
 timer.Create("TheThing_SecurityMovementLoop", 0.35, 0, function()
+	if THE_THING.IsAIDisabled and THE_THING.IsAIDisabled() then return end
 	local now = CurTime()
 	for npc, rec in pairs(THE_THING.Specialists or {}) do
 		if IsValid(npc) and npc:Health() > 0 and THE_THING.IsSecurityRole(rec.role) and not (THE_THING.IsInfected and THE_THING.IsInfected(npc)) then
@@ -681,6 +682,7 @@ end)
 
 -- Specialist AI Master Loop (runs every 1.2s for all spawned Scientists, Preppers, Trappers & Flameteams!)
 timer.Create("TheThing_SpecialistAILoop", 1.2, 0, function()
+	if THE_THING.IsAIDisabled and THE_THING.IsAIDisabled() then return end
 	local now = CurTime()
 
 	-- Find active Things once

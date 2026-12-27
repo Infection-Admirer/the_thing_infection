@@ -43,6 +43,15 @@ THE_THING.CVars = {
 	HideChatEvents = CreateConVar("thing_hide_chat_events", "0", svFlags, "Hide Thing event notifications from the chat text box", 0, 1),
 }
 
+-- Respect Garry's Mod's built-in "Disable Thinking" checkbox (ai_disabled 1) across all NextBots & AI loops
+local aiDisabledCVar = GetConVar("ai_disabled")
+function THE_THING.IsAIDisabled()
+	if not aiDisabledCVar then
+		aiDisabledCVar = GetConVar("ai_disabled")
+	end
+	return aiDisabledCVar and aiDisabledCVar:GetBool() or false
+end
+
 if CLIENT then
 	THE_THING.ClientCVars = {
 		Blizzard = CreateClientConVar("thing_cl_blizzard", "0", true, false, "Enable Outpost 31 Antarctic blizzard snow, fog, and polar wind", 0, 1),

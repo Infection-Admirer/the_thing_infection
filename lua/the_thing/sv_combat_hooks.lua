@@ -143,6 +143,12 @@ local function PickCorpseReviveStyle(cls)
 end
 
 timer.Create("TheThing_SeveredLimbLoop", 0.2, 0, function()
+	if THE_THING.IsAIDisabled and THE_THING.IsAIDisabled() then
+		for prop, rec in pairs(THE_THING.PendingSeveredLimbs) do
+			if IsValid(prop) and rec.mutateAt then rec.mutateAt = rec.mutateAt + 0.2 end
+		end
+		return
+	end
 	local now = CurTime()
 	for prop, rec in pairs(THE_THING.PendingSeveredLimbs) do
 		if not IsValid(prop) then
@@ -1268,6 +1274,12 @@ end
 --   - Extreme proximity (<= 52u) has a chance to pass a Delayed Infection (respecting Hazmat Bio-Seal!)
 --   - Final 2.5s plays the writhing revival tendril + lifting spasm animation!
 timer.Create("TheThing_CorpseReviveLoop", 0.5, 0, function()
+	if THE_THING.IsAIDisabled and THE_THING.IsAIDisabled() then
+		for rag, rec in pairs(THE_THING.DormantCorpses) do
+			if IsValid(rag) and rec.reviveAt then rec.reviveAt = rec.reviveAt + 0.5 end
+		end
+		return
+	end
 	local now = CurTime()
 	local ignorePlayers = THE_THING.ShouldIgnorePlayers and THE_THING.ShouldIgnorePlayers() or false
 
