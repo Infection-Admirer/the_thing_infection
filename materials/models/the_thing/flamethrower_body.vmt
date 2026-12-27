@@ -1,0 +1,9 @@
+"VertexLitGeneric"
+{
+	"$basetexture" "models/the_thing/flamethrower_body"
+	"$surfaceprop" "metal"
+	"$phong" "1"
+	"$phongexponent" "22"
+	"$phongboost" "1.4"
+	"$phongfresnelranges" "[0.2 0.5 1]"
+}

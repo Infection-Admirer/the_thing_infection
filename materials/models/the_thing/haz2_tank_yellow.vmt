@@ -1,0 +1,12 @@
+"VertexLitGeneric"
+{
+	"$basetexture" "models/the_thing/haz2_tank_yellow"
+	"$model" "1"
+	"$phong" "1"
+	"$phongexponent" "34"
+	"$phongboost" "1.4"
+	"$phongfresnelranges" "[0.25 0.65 1.0]"
+	"$halflambert" "1"
+	"$envmap" "env_cubemap"
+	"$envmaptint" "[0.30 0.32 0.28]"
+}

@@ -1,0 +1,15 @@
+{
+	"title": "The Thing: Outpost 31 Infection",
+	"type": "npc",
+	"tags": [
+		"horror",
+		"fun"
+	],
+	"ignore": [
+		"*.md",
+		"*.py",
+		".git*",
+		".github/*",
+		"LICENSE*"
+	]
+}

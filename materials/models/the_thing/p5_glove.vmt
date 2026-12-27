@@ -1,0 +1,10 @@
+"VertexLitGeneric"
+{
+	"$basetexture" "models/the_thing/knife_grip_tex"
+	"$color2" "[0.82 0.80 0.78]"
+	"$phong" "1"
+	"$phongexponent" "10"
+	"$phongboost" "0.30"
+	"$phongfresnelranges" "[0.3 0.7 1.0]"
+	"$halflambert" "1"
+}

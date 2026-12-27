@@ -1,0 +1,10 @@
+"VertexLitGeneric"
+{
+	"$basetexture" "models/the_thing/m2_flamethrower"
+	"$surfaceprop" "flesh"
+	"$halflambert" "1"
+	"$rimlight" "1"
+	"$rimlightexponent" "6"
+	"$rimlightboost" "0.45"
+	"$surfaceprop" "metal"
+}

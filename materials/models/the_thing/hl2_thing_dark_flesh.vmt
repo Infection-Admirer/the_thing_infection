@@ -1,0 +1,12 @@
+"VertexLitGeneric"
+{
+	"$basetexture" "models/flesh"
+	"$bumpmap" "models/zombie_fast/fast_zombie_sheet_normal"
+	"$surfaceprop" "flesh"
+	"$color2" "[0.46 0.14 0.16]"
+	"$halflambert" "1"
+	"$phong" "1"
+	"$phongexponent" "32"
+	"$phongboost" "2.1"
+	"$phongfresnelranges" "[0.2 0.5 1.0]"
+}

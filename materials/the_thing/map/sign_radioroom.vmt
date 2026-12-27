@@ -1,0 +1,5 @@
+"LightmappedGeneric"
+{
+	"$basetexture" "the_thing/map/sign_radioroom"
+	"$surfaceprop" "metal"
+}

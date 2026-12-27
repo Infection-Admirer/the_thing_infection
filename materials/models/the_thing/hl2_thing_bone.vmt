@@ -1,0 +1,11 @@
+"VertexLitGeneric"
+{
+	"$basetexture" "models/gibs/hgibs/skull1"
+	"$bumpmap" "models/gibs/hgibs/skull1_normal"
+	"$surfaceprop" "flesh"
+	"$color2" "[0.94 0.90 0.80]"
+	"$halflambert" "1"
+	"$phong" "1"
+	"$phongexponent" "16"
+	"$phongboost" "0.9"
+}

@@ -1,0 +1,11 @@
+"VertexLitGeneric"
+{
+	"$basetexture" "models/charple/charple1_sheet"
+	"$bumpmap" "models/charple/charple1_normal"
+	"$surfaceprop" "flesh"
+	"$color2" "[0.92 0.78 0.74]"
+	"$halflambert" "1"
+	"$phong" "1"
+	"$phongexponent" "18"
+	"$phongboost" "1.0"
+}

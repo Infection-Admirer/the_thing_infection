@@ -1,0 +1,5 @@
+"LightmappedGeneric"
+{
+	"$basetexture" "the_thing/map/concrete_floor"
+	"$surfaceprop" "concrete"
+}

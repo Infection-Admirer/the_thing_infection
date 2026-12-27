@@ -1,0 +1,10 @@
+"VertexLitGeneric"
+{
+	"$basetexture" "models/props_pipes/pipeset_metal"
+	"$color2" "[0.68 0.44 0.22]"
+	"$phong" "1"
+	"$phongexponent" "14"
+	"$phongboost" "0.55"
+	"$phongfresnelranges" "[0.3 0.7 1.0]"
+	"$halflambert" "1"
+}

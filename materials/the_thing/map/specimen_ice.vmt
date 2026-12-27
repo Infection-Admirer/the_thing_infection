@@ -1,0 +1,7 @@
+"LightmappedGeneric"
+{
+	"$basetexture" "the_thing/map/specimen_ice"
+	"$surfaceprop" "ice"
+	"$envmap" "env_cubemap"
+	"$envmaptint" "[0.28 0.40 0.50]"
+}

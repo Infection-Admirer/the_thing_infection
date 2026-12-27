@@ -1,0 +1,10 @@
+"VertexLitGeneric"
+{
+	"$basetexture" "models/the_thing/ext_hose_tex"
+	"$color2" "[1.0 1.0 1.0]"
+	"$phong" "1"
+	"$phongexponent" "10"
+	"$phongboost" "0.35"
+	"$phongfresnelranges" "[0.3 0.7 1.0]"
+	"$halflambert" "1"
+}

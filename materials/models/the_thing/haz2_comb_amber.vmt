@@ -1,0 +1,10 @@
+"VertexLitGeneric"
+{
+	"$basetexture" "models/the_thing/haz2_comb_amber"
+	"$model" "1"
+	"$phong" "1"
+	"$phongexponent" "20"
+	"$phongboost" "0.75"
+	"$phongfresnelranges" "[0.25 0.65 1.0]"
+	"$halflambert" "1"
+}

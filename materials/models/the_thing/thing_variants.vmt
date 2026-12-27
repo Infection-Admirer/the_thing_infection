@@ -1,0 +1,12 @@
+"VertexLitGeneric"
+{
+	"$basetexture" "models/the_thing/thing_variants"
+	"$surfaceprop" "flesh"
+	"$halflambert" "1"
+	"$rimlight" "1"
+	"$rimlightexponent" "6"
+	"$rimlightboost" "0.45"
+	"$phong" "1"
+	"$phongexponent" "18"
+	"$phongboost" "1.2"
+}

@@ -1,0 +1,9 @@
+"VertexLitGeneric"
+{
+	"$basetexture" "models/the_thing/bloodtest_kit"
+	"$surfaceprop" "metal"
+	"$halflambert" "1"
+	"$phong" "1"
+	"$phongexponent" "20"
+	"$phongboost" "1.2"
+}

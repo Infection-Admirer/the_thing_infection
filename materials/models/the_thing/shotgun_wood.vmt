@@ -1,0 +1,10 @@
+"VertexLitGeneric"
+{
+	"$basetexture" "models/the_thing/shotgun_wood_tex"
+	"$color2" "[1.0 1.0 1.0]"
+	"$phong" "1"
+	"$phongexponent" "16"
+	"$phongboost" "0.55"
+	"$phongfresnelranges" "[0.3 0.7 1.0]"
+	"$halflambert" "1"
+}

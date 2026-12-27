@@ -1,0 +1,10 @@
+"VertexLitGeneric"
+{
+	"$basetexture" "models/the_thing/cam_hazard_stripe"
+	"$model" "1"
+	"$phong" "1"
+	"$phongexponent" "18"
+	"$phongboost" "0.65"
+	"$phongfresnelranges" "[0.3 0.7 1.0]"
+	"$halflambert" "1"
+}

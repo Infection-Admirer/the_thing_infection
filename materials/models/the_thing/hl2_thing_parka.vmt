@@ -1,0 +1,7 @@
+"VertexLitGeneric"
+{
+	"$basetexture" "models/humans/male/group03/citizen_sheet"
+	"$surfaceprop" "carpet"
+	"$color2" "[0.70 0.72 0.76]"
+	"$halflambert" "1"
+}

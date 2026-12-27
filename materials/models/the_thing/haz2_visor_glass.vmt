@@ -1,0 +1,12 @@
+"VertexLitGeneric"
+{
+	"$basetexture" "models/the_thing/haz2_visor_glass"
+	"$model" "1"
+	"$phong" "1"
+	"$phongexponent" "96"
+	"$phongboost" "3.2"
+	"$phongfresnelranges" "[0.25 0.65 1.0]"
+	"$halflambert" "1"
+	"$envmap" "env_cubemap"
+	"$envmaptint" "[0.45 0.58 0.65]"
+}

@@ -1,0 +1,17 @@
+# Source SDK / Hammer temporary compile artifacts
+*.prt
+*.lin
+*.log
+*.vmx
+*.bak
+*.bsp.bak
+maps/*.ain
+
+# Local session & maintainer release notes
+HANDOFF.md
+STEAM_WORKSHOP.md
+
+# OS junk
+Thumbs.db
+.DS_Store
+desktop.ini
