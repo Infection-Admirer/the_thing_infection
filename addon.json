@@ -2,8 +2,8 @@
 	"title": "The Thing: Outpost 31 Infection",
 	"type": "npc",
 	"tags": [
-		"horror",
-		"fun"
+		"fun",
+		"roleplay"
 	],
 	"ignore": [
 		"*.md",
