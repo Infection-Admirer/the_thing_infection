@@ -34,6 +34,13 @@ SWEP.FlipWorldModel180 = true
 SWEP.DualSideOffset = 1.4
 SWEP.DualFwdOffset = -1.5
 SWEP.DualUpOffset = -0.5
+-- Dual ADS sight-picture targets (pulls both guns right up to eye-level twin sights flanking the center aiming dot!)
+SWEP.DualADSSideOffset = -3.55
+SWEP.DualADSFwdOffset = -2.2
+SWEP.DualADSUpOffset = 3.85
+SWEP.DualADSYawInward = 2.2
+SWEP.DualADSRollInward = 4.5
+SWEP.DualADSFOV = 60
 SWEP.WeaponLabel = "DUAL 9MM"
 SWEP.SingleClipCap = 15
 SWEP.FireSound = "weapons/pistol/pistol_fire2.wav"
@@ -144,12 +151,12 @@ function SWEP:FireDualGun(side) -- side: "left" or "right"
 
 	local modeId = spec.id
 	local inDualADS = self:GetDualADS()
-	local sideDist = inDualADS and 3.0 or 5.2
-	local src = owner:GetShootPos() + owner:GetRight() * (isLeft and -sideDist or sideDist) - owner:GetUp() * (inDualADS and 1.4 or 2.4)
+	local sideDist = inDualADS and 2.1 or 5.2
+	local src = owner:GetShootPos() + owner:GetRight() * (isLeft and -sideDist or sideDist) - owner:GetUp() * (inDualADS and 0.45 or 2.4)
 	local eyeTr = owner:GetEyeTrace()
 	local aimDir = (eyeTr.HitPos - src)
 	if aimDir:LengthSqr() > 4 then aimDir:Normalize() else aimDir = owner:GetAimVector() end
-	local spread = self.SpreadBase * (inDualADS and 0.68 or 1.0) * (spec.recoil or 1.0)
+	local spread = self.SpreadBase * (inDualADS and 0.42 or 1.0) * (spec.recoil or 1.0)
 	local isInc = (self.IsRevolverDual and modeId == 3) or (not self.IsRevolverDual and modeId == 4)
 	local isAP  = (self.IsRevolverDual and modeId == 4) or (not self.IsRevolverDual and modeId == 3)
 	local pellets = (self.IsRevolverDual and modeId == 5) and 6 or 1
@@ -187,7 +194,7 @@ function SWEP:FireDualGun(side) -- side: "left" or "right"
 	})
 	self:EmitSound(self.FireSound, 88, math.random(self.FirePitch - 5, self.FirePitch + 5), 0.94)
 	owner:SetAnimation(PLAYER_ATTACK1)
-	local vpScale = inDualADS and 0.55 or 1.0
+	local vpScale = inDualADS and 0.42 or 1.0
 	owner:ViewPunch(Angle(-self.DualRecoil * 0.68 * vpScale * spec.recoil, (isLeft and -1 or 1) * math.Rand(0.35, 0.85) * vpScale * spec.recoil, 0))
 end
 
@@ -305,10 +312,10 @@ if CLIENT then
 		end
 
 		local eyePos, eyeAng = ply:EyePos(), ply:EyeAngles()
-		self.DualADSBlend = Lerp(math.Clamp(FrameTime() * 11, 0, 1), self.DualADSBlend or 0, self:GetDualADS() and 1 or 0)
+		self.DualADSBlend = Lerp(math.Clamp(FrameTime() * 12, 0, 1), self.DualADSBlend or 0, self:GetDualADS() and 1 or 0)
 		local ab = self.DualADSBlend
-		self.BobScale = Lerp(ab, 1.0, 0.14)
-		self.SwayScale = Lerp(ab, 1.0, 0.18)
+		self.BobScale = Lerp(ab, 1.0, 0.06)
+		self.SwayScale = Lerp(ab, 1.0, 0.08)
 
 		-- Smooth damped-spring recoil curves (0 on frame 0 -> fast smooth peak -> graceful settle, ZERO snap!)
 		local function kickCurve(t)
@@ -317,16 +324,21 @@ if CLIENT then
 		end
 		local lKick = kickCurve(CurTime() - self:GetLeftKickTime())
 		local rKick = kickCurve(CurTime() - self:GetRightKickTime())
-		local kScale = Lerp(ab, 1.0, 0.62)
+		local kScale = Lerp(ab, 1.0, 0.45)
 
-		local sideOff = Lerp(ab, self.DualSideOffset or 1.4, (self.DualSideOffset or 1.4) - 0.85)
-		local fwdOff = Lerp(ab, self.DualFwdOffset or -1.5, (self.DualFwdOffset or -1.5) + 1.4)
-		local upOff = Lerp(ab, self.DualUpOffset or -0.5, (self.DualUpOffset or -0.5) + 1.15)
+		local sideOff = Lerp(ab, self.DualSideOffset or 1.4, self.DualADSSideOffset or -2.75)
+		local fwdOff  = Lerp(ab, self.DualFwdOffset  or -1.5, self.DualADSFwdOffset  or -2.4)
+		local upOff   = Lerp(ab, self.DualUpOffset   or -0.5, self.DualADSUpOffset   or 3.10)
+		local yawIn   = (self.DualADSYawInward  or 2.8)  * ab
+		local rollIn  = (self.DualADSRollInward or 10.5) * ab
 
-		-- Right held weapon model (facing straight FORWARD +X)
+		-- Right held weapon model (facing straight FORWARD +X; converges & tilts subtly inward in Dual ADS)
 		if IsValid(self.DualR) then
-			local rPos = eyePos + eyeAng:Forward() * (fwdOff - rKick * 2.1 * kScale) + eyeAng:Right() * sideOff + eyeAng:Up() * (upOff + rKick * 0.42 * kScale)
-			local rAng = Angle(eyeAng.p - rKick * 8.5 * kScale, eyeAng.y, eyeAng.r + rKick * 2.5 * kScale)
+			local rPos = eyePos + eyeAng:Forward() * (fwdOff - rKick * 2.1 * kScale) + eyeAng:Right() * sideOff + eyeAng:Up() * (upOff + rKick * 0.38 * kScale)
+			local rAng = Angle(eyeAng.p, eyeAng.y, eyeAng.r)
+			rAng:RotateAroundAxis(rAng:Up(), yawIn)
+			rAng:RotateAroundAxis(rAng:Forward(), -rollIn + rKick * 2.2 * kScale)
+			rAng:RotateAroundAxis(rAng:Right(), rKick * 8.2 * kScale)
 			self.DualR:SetRenderOrigin(rPos)
 			self.DualR:SetRenderAngles(rAng)
 			self.DualR:SetupBones()
@@ -335,8 +347,11 @@ if CLIENT then
 
 		-- Left held weapon model (horizontally mirrored across player's vertical plane so BOTH hands grip & face straight FORWARD +X!)
 		if IsValid(self.DualL) then
-			local lPos = eyePos + eyeAng:Forward() * (fwdOff - lKick * 2.1 * kScale) - eyeAng:Right() * sideOff + eyeAng:Up() * (upOff + lKick * 0.42 * kScale)
-			local lAng = Angle(eyeAng.p - lKick * 8.5 * kScale, eyeAng.y, eyeAng.r - lKick * 2.5 * kScale)
+			local lPos = eyePos + eyeAng:Forward() * (fwdOff - lKick * 2.1 * kScale) - eyeAng:Right() * sideOff + eyeAng:Up() * (upOff + lKick * 0.38 * kScale)
+			local lAng = Angle(eyeAng.p, eyeAng.y, eyeAng.r)
+			lAng:RotateAroundAxis(lAng:Up(), -yawIn)
+			lAng:RotateAroundAxis(lAng:Forward(), rollIn - lKick * 2.2 * kScale)
+			lAng:RotateAroundAxis(lAng:Right(), lKick * 8.2 * kScale)
 			self.DualL:SetRenderOrigin(lPos)
 			self.DualL:SetRenderAngles(lAng)
 			self.DualL:EnableMatrix("RenderMultiply", MIRROR_MAT)
@@ -349,7 +364,15 @@ if CLIENT then
 	end
 
 	function SWEP:TranslateFOV(fov)
-		return Lerp(self.DualADSBlend or 0, fov, 74)
+		return Lerp(self.DualADSBlend or 0, fov, self.DualADSFOV or 62)
+	end
+
+	function SWEP:AdjustMouseSensitivity()
+		return Lerp(self.DualADSBlend or 0, 1.0, 0.65)
+	end
+
+	function SWEP:DoDrawCrosshair(x, y)
+		return (self.DualADSBlend or 0) > 0.55
 	end
 
 	function SWEP:DrawWorldModel()
@@ -404,5 +427,17 @@ if CLIENT then
 		surface.DrawRect(bx, by, 4, 40)
 		draw.SimpleText(txt, "DermaDefaultBold", bx + 11, by + 6, spec.color)
 		draw.SimpleText(txt2, "DermaDefaultBold", bx + 11, by + 22, Color(205, 210, 218))
+
+		-- Clean minimal sight-dot + twin-barrel brackets when zoomed into Dual ADS!
+		local ab = self.DualADSBlend or 0
+		if ab > 0.55 then
+			local alpha = math.Clamp((ab - 0.55) / 0.45, 0, 1) * 195
+			local cx, cy = ScrW() * 0.5, ScrH() * 0.5
+			surface.SetDrawColor(235, 245, 235, alpha)
+			surface.DrawRect(cx - 1, cy - 1, 2, 2)
+			surface.SetDrawColor(spec.color.r, spec.color.g, spec.color.b, alpha * 0.65)
+			surface.DrawRect(cx - 12, cy - 1, 5, 2)
+			surface.DrawRect(cx + 7, cy - 1, 5, 2)
+		end
 	end
 end

@@ -13,6 +13,7 @@ ENT.CanEvolveToBlair = false
 ENT.CanRedisguise = false
 ENT.StartsDocile = false
 ENT.IsTrueFormBoss = true
+ENT.AutomaticFrameAdvance = true
 
 -- Local-space weak-point offsets matching the sculpted glowing eyes & vertical ribbed chest maws on true_form.mdl!
 ENT.WeakPoints = {
@@ -83,12 +84,25 @@ function ENT:Initialize()
 		self:SetBossTelegraph("")
 		self:SetBossTelegraphEnd(0)
 
-		local mdl = THE_THING.Config.Models.TrueForm or "models/the_thing/true_form.mdl"
+		local mdl = THE_THING.Config.Models.TrueForm or "models/the_thing/true_form_v2.mdl"
 		if util.IsValidModel(mdl) then
 			self:SetModel(mdl)
 		else
 			self:SetModel("models/the_thing/amalgam_thing_v3.mdl")
 			self:SetModelScale(4.5, 0)
+		end
+
+		-- Immediately orient toward the nearest player on emergence!
+		local nearestPly, bestD = nil, math.huge
+		for _, ply in ipairs(player.GetAll()) do
+			if IsValid(ply) and ply:Alive() then
+				local d = ply:GetPos():DistToSqr(self:GetPos())
+				if d < bestD then bestD = d; nearestPly = ply end
+			end
+		end
+		if IsValid(nearestPly) then
+			local ang = (nearestPly:GetPos() - self:GetPos()):Angle()
+			self:SetAngles(Angle(0, ang.y, 0))
 		end
 
 		-- Exact 6x source boss health!
@@ -107,22 +121,60 @@ function ENT:Initialize()
 		self.loco:SetAcceleration(0)
 
 		local now = CurTime()
-		self.NextClawTime = now + 2.5
+		self.NextClawTime = now + 2.8
 		self.NextRoarTime = now + 8.0
-		self.NextVomitTime = now + 5.0
+		self.NextVomitTime = now + 5.2
 		self.NextGrabTime = now + 10.0
-		self.NextSpawnTime = now + 7.0
+		self.NextSpawnTime = now + 7.5
 		self.NextBossSync = 0
+		self.NextStaggerTime = now + 4.0
 		self.TrueFormBurnUntil = 0
+		self.ClawAlt = false
+		self.LockFacingUntil = 0
 
 		self:CreateNPCTargetBullseye()
 		self:CreateExtraBullseyes()
+
+		self:PlayBossSequence("emerge", 1.0, 2.0)
 
 		local roar = THE_THING.RandomFrom(THE_THING.Config.Sounds.BlairRoar)
 		if roar then self:EmitSound(roar, 120, 48, 1.0) end
 		util.ScreenShake(self:GetPos(), 16, 8, 2.2, 2200)
 		THE_THING.BroadcastRadio("[OUTPOST 31] THE TRUE FORM HAS EMERGED! Aim for its glowing eyes & chest maws!", Color(255, 36, 36))
 	end
+end
+
+function ENT:BodyUpdate()
+	self:FrameAdvance()
+end
+
+function ENT:PlayBossSequence(seqName, rate, holdDuration)
+	if not SERVER then return false end
+	local seq = self:LookupSequence(seqName)
+	if not seq or seq < 0 then
+		seq = self:LookupSequence("idle")
+		if not seq or seq < 0 then return false end
+	end
+	self:ResetSequence(seq)
+	self:SetCycle(0)
+	self:SetPlaybackRate(rate or 1.0)
+	self.CurrentBossSeq = seqName
+	self.CurrentBossSeqEnd = (holdDuration and holdDuration > 0) and (CurTime() + holdDuration) or 0
+	return true
+end
+
+function ENT:GetLookTarget()
+	if IsValid(self.Enemy) and (not self.Enemy:IsPlayer() or self.Enemy:Alive()) and self.Enemy:Health() > 0 then
+		return self.Enemy
+	end
+	local nearest, bestD = nil, 3200 * 3200
+	for _, ply in ipairs(player.GetAll()) do
+		if IsValid(ply) and ply:Alive() and not ply:IsFlagSet(FL_NOTARGET) then
+			local d = ply:GetPos():DistToSqr(self:GetPos())
+			if d < bestD then bestD = d; nearest = ply end
+		end
+	end
+	return nearest
 end
 
 function ENT:GetBullseyeAnchorPos()
@@ -175,20 +227,48 @@ end
 
 function ENT:Think()
 	if SERVER then
+		local now = CurTime()
+
+		-- Keep smooth sequence playback running every server tick (even during death collapse!)
+		self:NextThink(now)
+
 		-- Suppress Source's visual onfire sprites at ALL times while preserving internal burn DoT!
 		if self:IsOnFire() then
 			self:Extinguish()
-			self.TrueFormBurnUntil = math.max(self.TrueFormBurnUntil or 0, CurTime() + 4.5)
-			self.LastBurnTime = CurTime()
+			self.TrueFormBurnUntil = math.max(self.TrueFormBurnUntil or 0, now + 4.5)
+			self.LastBurnTime = now
 		end
 
-		if self:Health() <= 0 and not self.HasDied then
+		if self.HasDied then
+			return true
+		end
+
+		if self:Health() <= 0 then
 			self:OnKilled(DamageInfo())
-			return
+			return true
+		end
+
+		-- Continuously & smoothly rotate to face the player/prey at 66Hz (pauses briefly only during locked strike impact!)
+		if not (THE_THING.IsAIDisabled and THE_THING.IsAIDisabled()) and now >= (self.LockFacingUntil or 0) then
+			local lookTgt = self:GetLookTarget()
+			if IsValid(lookTgt) then
+				local toTgt = lookTgt:GetPos() - self:GetPos()
+				if toTgt:Length2DSqr() > 16 then
+					local desiredYaw = toTgt:Angle().y
+					local curYaw = self:GetAngles().y
+					local turnRate = (self.CurrentBossSeq ~= "idle") and 145 or 105
+					local newYaw = math.ApproachAngle(curYaw, desiredYaw, FrameTime() * turnRate)
+					self:SetAngles(Angle(0, newYaw, 0))
+				end
+			end
+		end
+
+		-- Auto-return to looping breathing idle once any one-shot animation completes
+		if self.CurrentBossSeq ~= "idle" and (self.CurrentBossSeqEnd or 0) > 0 and now >= self.CurrentBossSeqEnd then
+			self:PlayBossSequence("idle", 1.0, 0)
 		end
 
 		-- Tick internal invisible fire DoT at 120% fire scaling!
-		local now = CurTime()
 		if now < (self.TrueFormBurnUntil or 0) and now >= (self.NextInternalBurnTick or 0) then
 			self.NextInternalBurnTick = now + 0.5
 			local bd = DamageInfo()
@@ -214,6 +294,7 @@ function ENT:Think()
 		local curP = self:GetBossPhaseNumber()
 		if curP ~= self:GetBossPhase() then
 			self:SetBossPhase(curP)
+			self:PlayBossSequence("stagger", 1.0, 1.35)
 			local r = THE_THING.RandomFrom(THE_THING.Config.Sounds.BlairRoar)
 			if r then self:EmitSound(r, 125, 44 + curP * 4, 1.0) end
 			util.ScreenShake(self:GetPos(), 18, 9, 1.8, 2200)
@@ -224,18 +305,25 @@ function ENT:Think()
 			self.NextBossSync = now + 0.25
 			self:BroadcastBossHUD()
 		end
+		return true
 	end
 end
 
--- Override BaseClass OnInjured: never walk/flee, track fire attacker for invisible burn DoT
+-- Override BaseClass OnInjured: never walk/flee, track fire attacker for invisible burn DoT, flinch on heavy hits!
 function ENT:OnInjured(dmginfo)
-	if not SERVER then return end
-	self.LastDamagedTime = CurTime()
+	if not SERVER or self.HasDied then return end
+	local now = CurTime()
+	self.LastDamagedTime = now
 	if dmginfo:IsDamageType(DMG_BURN) or dmginfo:IsDamageType(DMG_SLOWBURN) then
-		self.TrueFormBurnUntil = math.max(self.TrueFormBurnUntil or 0, CurTime() + 4.5)
-		self.LastBurnTime = CurTime()
+		self.TrueFormBurnUntil = math.max(self.TrueFormBurnUntil or 0, now + 4.5)
+		self.LastBurnTime = now
 		self.LastBurnAttacker = dmginfo:GetAttacker()
 		if self:IsOnFire() then self:Extinguish() end
+	end
+	-- Play stagger flinch animation on heavy weak-point or blast hits when idle
+	if (dmginfo:GetDamage() >= 85 or dmginfo:IsExplosionDamage()) and now >= (self.NextStaggerTime or 0) and self.CurrentBossSeq == "idle" then
+		self.NextStaggerTime = now + 7.5
+		self:PlayBossSequence("stagger", 1.15, 1.15)
 	end
 	if self:Health() <= 0 and not self.HasDied then
 		self:OnKilled(dmginfo)
@@ -247,13 +335,13 @@ function ENT:PerformTrueFormRoar()
 	if not SERVER then return end
 	local stats = THE_THING.Config.Stats.TrueForm
 	self.NextRoarTime = CurTime() + (stats.RoarCooldown * self:GetCooldownScale())
-	self:SetTelegraph("⚠ ROAR INCOMING — 15 SONIC DMG!", 1.4)
+	self:SetTelegraph("⚠ ROAR INCOMING — 15 SONIC DMG!", 1.25)
 	self:BroadcastBossHUD()
-	self:PlaySafeActivity({ ACT_SIGNAL1, ACT_IDLE })
+	self:PlayBossSequence("roar", 1.0, 2.35)
 
 	local rPre = THE_THING.RandomFrom(THE_THING.Config.Sounds.Shriek)
 	if rPre then self:EmitSound(rPre, 118, 42, 1.0) end
-	coroutine.wait(1.4)
+	coroutine.wait(1.25)
 	if not IsValid(self) or self.HasDied or self:Health() <= 0 then return end
 
 	local pos = self:GetPos()
@@ -297,6 +385,7 @@ function ENT:PerformTrueFormRoar()
 		end
 	end
 	self:SetTelegraph("", 0)
+	coroutine.wait(0.85)
 end
 
 -- ABILITY 2: Corrosive Vomit Barrage (75% delayed infection, strictly blocked by Hazmat!)
@@ -304,48 +393,59 @@ function ENT:PerformTrueFormVomit(target)
 	if not SERVER or not IsValid(target) then return end
 	local stats = THE_THING.Config.Stats.TrueForm
 	self.NextVomitTime = CurTime() + (stats.VomitCooldown * self:GetCooldownScale())
-	self:SetTelegraph("⚠ VOMIT BARRAGE — TAKE COVER!", 1.0)
+	self:SetTelegraph("⚠ VOMIT BARRAGE — TAKE COVER!", 0.95)
 	self:BroadcastBossHUD()
-	self:PlaySafeActivity({ ACT_RANGE_ATTACK1, ACT_IDLE })
+	self:PlayBossSequence("vomit", 1.0, 2.45)
 	self:EmitSound("npc/barnacle/barnacle_gulp2.wav", 112, 46, 1.0)
-	coroutine.wait(1.0)
+	coroutine.wait(0.95)
 	if not IsValid(self) or self.HasDied or self:Health() <= 0 or not IsValid(target) then return end
 
-	local startPos = self:LocalToWorld(Vector(62, 0, 365))
-	local baseDir = (target:WorldSpaceCenter() - startPos):GetNormalized()
-	local spreads = (self:GetBossPhaseNumber() >= 3) and { -22, -11, 0, 11, 22, -6, 6 } or { -16, -8, 0, 8, 16 }
-
-	for _, yawOff in ipairs(spreads) do
-		local v = ents.Create("ent_thing_trueform_vomit")
-		if IsValid(v) then
-			local ang = baseDir:Angle()
-			ang.y = ang.y + yawOff
-			ang.p = math.Clamp(ang.p - 14, -60, 45)
-			v:SetPos(startPos)
-			v:SetAngles(ang)
-			v:SetOwner(self)
-			v.SpitOwner = self
-			v:Spawn()
-			v:Activate()
-			local phys = v:GetPhysicsObject()
-			if IsValid(phys) then
-				phys:SetVelocity(ang:Forward() * 760)
+	local function spewVolley(spreads)
+		if not IsValid(self) or self.HasDied or not IsValid(target) then return end
+		local startPos = self:LocalToWorld(Vector(62, 0, 365))
+		local baseDir = (target:WorldSpaceCenter() - startPos):GetNormalized()
+		for _, yawOff in ipairs(spreads) do
+			local v = ents.Create("ent_thing_trueform_vomit")
+			if IsValid(v) then
+				local ang = baseDir:Angle()
+				ang.y = ang.y + yawOff
+				ang.p = math.Clamp(ang.p - 14, -60, 45)
+				v:SetPos(startPos)
+				v:SetAngles(ang)
+				v:SetOwner(self)
+				v.SpitOwner = self
+				v:Spawn()
+				v:Activate()
+				local phys = v:GetPhysicsObject()
+				if IsValid(phys) then
+					phys:SetVelocity(ang:Forward() * 760)
+				end
 			end
 		end
 	end
+
+	local spreads = (self:GetBossPhaseNumber() >= 3) and { -22, -11, 0, 11, 22, -6, 6 } or { -16, -8, 0, 8, 16 }
+	spewVolley(spreads)
 	self:SetTelegraph("", 0)
+	coroutine.wait(0.55)
+	if IsValid(self) and not self.HasDied and self:Health() > 0 and IsValid(target) then
+		self:EmitSound("npc/barnacle/barnacle_gulp1.wav", 108, 48, 0.95)
+		spewVolley({ -12, 0, 12 })
+	end
+	coroutine.wait(0.75)
 end
 
--- ABILITY 3: Massive Sweeping Claw Swipe
+-- ABILITY 3: Massive Sweeping Claw Swipe (alternates dramatic left & right arm cleaves!)
 function ENT:PerformTrueFormClaw(target)
 	if not SERVER or not IsValid(target) then return end
 	local stats = THE_THING.Config.Stats.TrueForm
 	self.NextClawTime = CurTime() + (stats.ClawCooldown * self:GetCooldownScale())
-	self:PlaySafeActivity({ ACT_MELEE_ATTACK1, ACT_IDLE })
+	self.ClawAlt = not self.ClawAlt
+	self:PlayBossSequence(self.ClawAlt and "claw_left" or "claw_right", 1.05, 1.35)
 	self:SetNWFloat("TheThing_LastAttackTime", CurTime())
 	local tear = THE_THING.RandomFrom(THE_THING.Config.Sounds.FleshTear)
 	if tear then self:EmitSound(tear, 110, 56, 1.0) end
-	coroutine.wait(0.45)
+	coroutine.wait(0.62)
 	if not IsValid(self) or self.HasDied or self:Health() <= 0 then return end
 
 	local pos = self:GetPos()
@@ -374,6 +474,7 @@ function ENT:PerformTrueFormClaw(target)
 			end
 		end
 	end
+	coroutine.wait(0.55)
 end
 
 -- ABILITY 4: Telegraphed Biomass Grab Attack (Pure physical dodge — NO QTE! Caught = turned into +1 Biomass!)
@@ -381,15 +482,19 @@ function ENT:PerformTrueFormGrab(target)
 	if not SERVER or not IsValid(target) then return end
 	local stats = THE_THING.Config.Stats.TrueForm
 	self.NextGrabTime = CurTime() + (stats.GrabCooldown * self:GetCooldownScale())
-	local grabDir = (target:GetPos() - self:GetPos()); grabDir.z = 0
-	if grabDir:LengthSqr() < 1 then grabDir = self:GetForward() else grabDir:Normalize() end
 
-	self:SetTelegraph("⚠ GRAB ATTACK — DODGE OUT OF REACH!", 1.5)
+	self:SetTelegraph("⚠ GRAB ATTACK — DODGE OUT OF REACH!", 1.45)
 	self:BroadcastBossHUD()
-	self:PlaySafeActivity({ ACT_MELEE_ATTACK2, ACT_IDLE })
+	self:PlayBossSequence("grab", 1.0, 2.55)
 	local r = THE_THING.RandomFrom(THE_THING.Config.Sounds.BlairRoar)
 	if r then self:EmitSound(r, 112, 60, 1.0) end
-	coroutine.wait(1.5)
+
+	-- Track target during initial windup, then lock facing for the last 0.45s so sidestepping dodges cleanly!
+	coroutine.wait(1.0)
+	if not IsValid(self) or self.HasDied or self:Health() <= 0 then return end
+	local grabDir = self:GetForward()
+	self.LockFacingUntil = CurTime() + 1.05
+	coroutine.wait(0.45)
 	if not IsValid(self) or self.HasDied or self:Health() <= 0 then return end
 
 	local pos = self:GetPos()
@@ -446,14 +551,21 @@ function ENT:PerformTrueFormGrab(target)
 		self:EmitSound("physics/concrete/concrete_break2.wav", 98, 65, 1.0)
 	end
 	self:SetTelegraph("", 0)
+	coroutine.wait(0.85)
 end
 
--- ABILITY 5: Spawn Normal Things around outer perimeter
+-- ABILITY 5: Spawn Normal Things around outer perimeter (with full convulsion/ejection animation!)
 function ENT:PerformSpawnNormalThings()
 	if not SERVER then return end
 	local stats = THE_THING.Config.Stats.TrueForm
 	self.NextSpawnTime = CurTime() + (stats.SpawnCooldown * self:GetCooldownScale())
 	if THE_THING.CountActiveThings() >= (THE_THING.CVars.MaxThings:GetInt() + 4) then return end
+
+	self:PlayBossSequence("spawn_things", 1.0, 2.0)
+	local tear = THE_THING.RandomFrom(THE_THING.Config.Sounds.FleshTear)
+	if tear then self:EmitSound(tear, 112, 50, 1.0) end
+	coroutine.wait(0.95)
+	if not IsValid(self) or self.HasDied or self:Health() <= 0 then return end
 
 	local phase = self:GetBossPhaseNumber()
 	local pool = (phase >= 2)
@@ -488,28 +600,29 @@ function ENT:PerformSpawnNormalThings()
 			end
 		end
 	end
+	coroutine.wait(0.85)
 end
 
 function ENT:RunBehaviour()
+	-- Wait briefly for dramatic emergence animation on spawn
+	coroutine.wait(1.85)
 	while IsValid(self) do
 		if self:Health() <= 0 or self.HasDied then return end
 		self.loco:SetDesiredSpeed(0)
 		self.loco:SetVelocity(vector_origin)
 
 		if THE_THING.IsAIDisabled and THE_THING.IsAIDisabled() then
-			self:PlaySafeActivity({ ACT_IDLE })
+			if self.CurrentBossSeq ~= "idle" then self:PlayBossSequence("idle", 1.0, 0) end
 			coroutine.wait(0.25)
 			continue
 		end
 
-		self.Enemy = self:FindNearestPrey(2400)
+		self.Enemy = self:FindNearestPrey(2600)
 		local now = CurTime()
 
 		if IsValid(self.Enemy) then
 			local tgt = self.Enemy
 			local dist = self:GetPos():Distance(tgt:GetPos())
-			local lookAng = (tgt:GetPos() - self:GetPos()):Angle()
-			self:SetAngles(Angle(0, math.ApproachAngle(self:GetAngles().y, lookAng.y, 48), 0))
 
 			if now >= (self.NextGrabTime or 0) and dist <= 400 and dist >= 100 then
 				self:PerformTrueFormGrab(tgt)
@@ -522,10 +635,14 @@ function ENT:RunBehaviour()
 			elseif now >= (self.NextSpawnTime or 0) then
 				self:PerformSpawnNormalThings()
 			else
-				self:PlaySafeActivity({ ACT_IDLE })
+				if self.CurrentBossSeq ~= "idle" and now >= (self.CurrentBossSeqEnd or 0) then
+					self:PlayBossSequence("idle", 1.0, 0)
+				end
 			end
 		else
-			self:PlaySafeActivity({ ACT_IDLE })
+			if self.CurrentBossSeq ~= "idle" and now >= (self.CurrentBossSeqEnd or 0) then
+				self:PlayBossSequence("idle", 1.0, 0)
+			end
 		end
 
 		coroutine.wait(0.18)
@@ -535,19 +652,39 @@ end
 function ENT:OnKilled(dmginfo)
 	if not SERVER or self.HasDied then return end
 	self.HasDied = true
+	self.LockFacingUntil = CurTime() + 10.0
 	self:RemoveNPCTargetBullseye()
 	self:RemoveExtraBullseyes()
 	self:SetTelegraph("", 0)
 	self:BroadcastBossHUD()
+	self:SetCollisionGroup(COLLISION_GROUP_DEBRIS)
+	self:PlayBossSequence("death", 1.0, 2.75)
 
 	local pos = self:GetPos()
 	local r = THE_THING.RandomFrom(THE_THING.Config.Sounds.BlairRoar)
-	if r then self:EmitSound(r, 130, 38, 1.0) end
+	if r then self:EmitSound(r, 130, 36, 1.0) end
 	util.ScreenShake(pos, 22, 10, 3.0, 2800)
-	THE_THING.SpawnBloodBurst(pos + Vector(0, 0, 180), 30, 2.5)
+	THE_THING.SpawnBloodBurst(pos + Vector(0, 0, 280), 16, 2.0)
 	THE_THING.BroadcastRadio("[OUTPOST 31] THE TRUE FORM HAS BEEN DESTROYED!", Color(110, 255, 130))
-	hook.Run("OnNPCKilled", self, dmginfo:GetAttacker(), dmginfo:GetInflictor())
-	self:Remove()
+	hook.Run("OnNPCKilled", self, IsValid(dmginfo:GetAttacker()) and dmginfo:GetAttacker() or game.GetWorld(), IsValid(dmginfo:GetInflictor()) and dmginfo:GetInflictor() or self)
+
+	-- Dramatic multi-stage collapse bursts during the 2.65s death animation before dissolving!
+	timer.Simple(0.95, function()
+		if not IsValid(self) then return end
+		THE_THING.SpawnBloodBurst(self:GetPos() + Vector(0, 0, 210), 18, 2.2)
+		local tSnd = THE_THING.RandomFrom(THE_THING.Config.Sounds.FleshTear)
+		if tSnd then self:EmitSound(tSnd, 120, 48, 1.0) end
+	end)
+	timer.Simple(1.85, function()
+		if not IsValid(self) then return end
+		THE_THING.SpawnBloodBurst(self:GetPos() + Vector(0, 0, 120), 22, 2.4)
+		util.ScreenShake(self:GetPos(), 16, 8, 1.4, 2200)
+	end)
+	timer.Simple(2.65, function()
+		if not IsValid(self) then return end
+		THE_THING.SpawnBloodBurst(self:GetPos() + Vector(0, 0, 80), 28, 2.6)
+		self:Remove()
+	end)
 end
 
 function ENT:OnRemove()
