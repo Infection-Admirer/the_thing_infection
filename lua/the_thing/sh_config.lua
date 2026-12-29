@@ -39,6 +39,7 @@ THE_THING.Config = {
 		AmalgamTwinTorso = "models/the_thing/amalgam_twin_torso.mdl",
 		AmalgamScythe = "models/the_thing/amalgam_scythe.mdl",
 		AmalgamThing = "models/the_thing/amalgam_thing_v3.mdl",
+		TrueForm = "models/the_thing/true_form.mdl",
 		SeveredLimbArm = "models/the_thing/severed_limb_arm.mdl",
 		SeveredLimbLeg = "models/the_thing/severed_limb_leg.mdl",
 		BloodTestView = "models/the_thing/v_thing_bloodtest.mdl",
@@ -148,6 +149,7 @@ THE_THING.Config = {
 		["npc_thing_spitter"] = true,
 		["npc_thing_blair"] = true,
 		["npc_thing_amalgam"] = true,
+		["npc_thing_trueform"] = true,
 		["npc_thing_severed_limb"] = true,
 		["npc_thing_bloodcrawler"] = true,
 		["npc_thing_immobile"] = true,
@@ -262,6 +264,22 @@ THE_THING.Config = {
 			ShriekCooldown = 11.0,
 			CleaveCooldown = 7.0,
 			FissionCooldown = 13.0,
+		},
+		TrueForm = {
+			Health = 9900, -- Overridden dynamically to 6x source boss HP when evolved
+			WalkSpeed = 0,
+			RunSpeed = 0,
+			ClawDamage = 65,
+			ClawRange = 320,
+			ClawCooldown = 3.2,
+			RoarDamage = 15,
+			RoarRadius = 1400,
+			RoarCooldown = 16.0,
+			VomitCooldown = 9.5,
+			VomitRange = 1200,
+			GrabRange = 380,
+			GrabCooldown = 14.0,
+			SpawnCooldown = 18.0,
 		},
 		SeveredLimb = {
 			Health = 65,
@@ -434,6 +452,24 @@ list.Set("NPC", "npc_thing_blair", {
 list.Set("NPC", "npc_thing_amalgam", {
 	Name = "Edvard-Adam Amalgam (Apex Boss)",
 	Class = "npc_thing_amalgam",
+	Category = "The Thing",
+})
+
+list.Set("NPC", "npc_thing_trueform", {
+	Name = "THE TRUE FORM (5x Mega-Boss)",
+	Class = "npc_thing_trueform",
+	Category = "The Thing",
+})
+
+list.Set("NPC", "npc_thing_doctor", {
+	Name = "Outpost Doctor",
+	Class = "npc_thing_doctor",
+	Category = "The Thing",
+})
+
+list.Set("NPC", "npc_thing_combine_doctor", {
+	Name = "Combine Medic",
+	Class = "npc_thing_combine_doctor",
 	Category = "The Thing",
 })
 

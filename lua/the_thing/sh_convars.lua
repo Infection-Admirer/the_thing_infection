@@ -41,6 +41,10 @@ THE_THING.CVars = {
 	FlamethrowerMisfire = CreateConVar("thing_flamethrower_misfire", "0", svFlags, "Allow flamethrowers to sputter and misfire randomly", 0, 1),
 	FlamethrowerMisfireChance = CreateConVar("thing_flamethrower_misfire_chance", "0.12", svFlags, "Chance (0.02-0.50) of flamethrower misfire per check when enabled", 0.02, 0.50),
 	HideChatEvents = CreateConVar("thing_hide_chat_events", "0", svFlags, "Hide Thing event notifications from the chat text box", 0, 1),
+	PlayerCorpseRevive = CreateConVar("thing_player_corpse_revive", "1", svFlags, "When a player becomes a Thing Corpse, prompt to Die Now or Revive as a Thing in 10s with held weapons", 0, 1),
+	MergeSplitEnable = CreateConVar("thing_merge_split_enable", "1", svFlags, "Allow active Things to merge (+1 biomass) and split (-1 biomass) with custom animations", 0, 1),
+	TrueFormBiomass = CreateConVar("thing_trueform_biomass", "10", svFlags, "Biomass required for an Apex Boss (Blair/Amalgam) to seek open space and evolve into The True Form", 3, 25),
+	DefibWindow = CreateConVar("thing_defib_window", "20", svFlags, "Seconds after death during which a Defibrillator or Doctor NPC can revive a corpse", 5, 60),
 }
 
 -- Respect Garry's Mod's built-in "Disable Thinking" checkbox (ai_disabled 1) across all NextBots & AI loops
