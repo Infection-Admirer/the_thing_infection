@@ -19,11 +19,11 @@ SWEP.Primary.DefaultClip = 90
 SWEP.Primary.Automatic = true
 SWEP.Primary.Ammo = "thing_556_fmj"
 
-SWEP.ViewModel = Model("models/weapons/c_irifle.mdl")
-SWEP.WorldModel = Model("models/weapons/w_irifle.mdl")
-SWEP.UseHands = true
+SWEP.ViewModel = Model("models/the_thing/v_thing_ar_v2.mdl")
+SWEP.WorldModel = Model("models/the_thing/w_thing_ar_v2.mdl")
+SWEP.UseHands = false
 
-SWEP.IronSightsPos = Vector(-6.12, -2.2, 2.35)
+SWEP.IronSightsPos = Vector(-5.60, 2.2, 2.38)
 SWEP.IronSightsAng = Vector(0.0, 0.0, 0.0)
 
 SWEP.IsThingMultiAmmo = true
@@ -100,6 +100,35 @@ function SWEP:NPCShoot_Primary(shootPos, shootDir)
 	if not IsValid(owner) or CurTime() < (self.NextNPCShot or 0) then return end
 	self.NextNPCShot = CurTime() + 0.14
 	self:FireModeBullet(owner, shootPos, shootDir, true)
+end
+
+if CLIENT then
+	function SWEP:DoDrawCrosshair(x, y)
+		return (self.ADSBlend or 0) > 0.55
+	end
+	function SWEP:DrawWorldModel()
+		local owner = self:GetOwner()
+		if not IsValid(owner) then self:DrawModel() return end
+		local b = owner:LookupBone("ValveBiped.Bip01_R_Hand")
+		if not b then self:DrawModel() return end
+		local pos, ang = owner:GetBonePosition(b)
+		if not pos or not ang then self:DrawModel() return end
+		if not IsValid(self.WMEnt) and file.Exists(self.WorldModel, "GAME") then
+			self.WMEnt = ClientsideModel(self.WorldModel, RENDERGROUP_OPAQUE)
+			if IsValid(self.WMEnt) then self.WMEnt:SetNoDraw(true) end
+		end
+		if IsValid(self.WMEnt) then
+			local wAng = Angle(ang.p, ang.y, ang.r)
+			wAng:RotateAroundAxis(wAng:Right(), -10)
+			self.WMEnt:SetRenderOrigin(pos + wAng:Forward() * 6.0 + wAng:Right() * 0.8 - wAng:Up() * 1.4)
+			self.WMEnt:SetRenderAngles(wAng)
+			self.WMEnt:SetupBones()
+			self.WMEnt:DrawModel()
+		end
+	end
+	function SWEP:OnRemove()
+		if IsValid(self.WMEnt) then self.WMEnt:Remove() end
+	end
 end
 
 list.Add("NPCUsableWeapons", { class = "weapon_thing_ar", title = "Outpost 5.56mm Assault Rifle" })

@@ -27,7 +27,7 @@ SWEP.ViewModel = Model("models/weapons/c_pistol.mdl")
 SWEP.WorldModel = Model("models/weapons/w_pistol.mdl")
 SWEP.UseHands = true
 
-SWEP.IronSightsPos = Vector(-5.82, -2.5, 3.05)
+SWEP.IronSightsPos = Vector(-5.30, -2.0, 3.53)
 SWEP.IronSightsAng = Vector(0.0, 0.0, 0.0)
 
 SWEP.IsThingMultiAmmo = true
@@ -233,13 +233,22 @@ if SERVER then
 end
 
 if CLIENT then
-	function SWEP:GetViewModelPosition(pos, ang)
+	function SWEP:CalcViewModelView(vm, oldPos, oldAng, pos, ang)
+		local p = Vector(pos.x, pos.y, pos.z)
+		local a = Angle(ang.p, ang.y, ang.r)
 		self.ADSBlend = Lerp(math.Clamp(FrameTime() * 12, 0, 1), self.ADSBlend or 0, self:GetIronSights() and 1 or 0)
 		local b = self.ADSBlend
+		self.BobScale = Lerp(b, 1.0, 0.06)
+		self.SwayScale = Lerp(b, 1.0, 0.08)
 		if b > 0.004 then
-			pos = pos + ang:Right() * (self.IronSightsPos.x * b) + ang:Forward() * (self.IronSightsPos.y * b) + ang:Up() * (self.IronSightsPos.z * b)
+			local off = self.IronSightsPos
+			local rAng = self.IronSightsAng or Angle(0, 0, 0)
+			a:RotateAroundAxis(a:Right(), rAng.x * b)
+			a:RotateAroundAxis(a:Up(), rAng.y * b)
+			a:RotateAroundAxis(a:Forward(), rAng.z * b)
+			p = p + a:Right() * (off.x * b) + a:Forward() * (off.y * b) + a:Up() * (off.z * b)
 		end
-		return pos, ang
+		return p, a
 	end
 	function SWEP:TranslateFOV(fov) return Lerp(self.ADSBlend or 0, fov, 68) end
 	function SWEP:DrawHUD()

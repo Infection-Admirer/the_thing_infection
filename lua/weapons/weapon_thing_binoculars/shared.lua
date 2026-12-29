@@ -23,7 +23,7 @@ SWEP.Secondary.DefaultClip = -1
 SWEP.Secondary.Automatic = false
 SWEP.Secondary.Ammo = "none"
 
-SWEP.ViewModel = Model("models/the_thing/w_thing_binoculars.mdl")
+SWEP.ViewModel = Model("models/the_thing/v_thing_binoculars_v2.mdl")
 SWEP.WorldModel = Model("models/the_thing/w_thing_binoculars.mdl")
 SWEP.UseHands = false
 
@@ -69,6 +69,10 @@ if CLIENT then
 	local ZOOM_FOV = { [0] = 90, [1] = 45, [2] = 24, [3] = 12 }
 	local ZOOM_LABEL = { [1] = "2x", [2] = "4x", [3] = "8x" }
 	local COMPASS = { "N", "NE", "E", "SE", "S", "SW", "W", "NW" }
+
+	function SWEP:PreDrawViewModel()
+		if self:GetZoomStep() > 0 then return true end
+	end
 
 	function SWEP:TranslateFOV(fov)
 		local z = self:GetZoomStep()

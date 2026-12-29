@@ -23,9 +23,9 @@ SWEP.Secondary.DefaultClip = -1
 SWEP.Secondary.Automatic = false
 SWEP.Secondary.Ammo = "none"
 
-SWEP.ViewModel = Model("models/weapons/c_medkit.mdl")
+SWEP.ViewModel = Model("models/the_thing/v_thing_defib_v2.mdl")
 SWEP.WorldModel = Model("models/the_thing/w_thing_defib.mdl")
-SWEP.UseHands = true
+SWEP.UseHands = false
 
 function SWEP:SetupDataTables()
 	self:NetworkVar("Bool", 0, "Charging")
@@ -71,6 +71,7 @@ function SWEP:PrimaryAttack()
 	self.ChargeTarget = rag
 	self:SetCharging(true)
 	self:SetChargeEnd(CurTime() + 1.4)
+	self:SendWeaponAnim(ACT_VM_PRIMARYATTACK)
 	owner:EmitSound("ambient/energy/weld2.wav", 78, 128, 0.85)
 end
 

@@ -19,13 +19,13 @@ SWEP.Primary.DefaultClip = 150
 SWEP.Primary.Automatic = true
 SWEP.Primary.Ammo = "thing_762_ball"
 
-SWEP.ViewModel = Model("models/weapons/c_smg1.mdl")
-SWEP.WorldModel = Model("models/weapons/w_mach_m249para.mdl")
-SWEP.UseHands = true
+SWEP.ViewModel = Model("models/the_thing/v_thing_lmg_v2.mdl")
+SWEP.WorldModel = Model("models/the_thing/w_thing_lmg_v2.mdl")
+SWEP.UseHands = false
 SWEP.MoveSpeedMult = 0.82
 SWEP.IsThingHeavyWeapon = true
 
-SWEP.IronSightsPos = Vector(-6.45, -2.5, 2.25)
+SWEP.IronSightsPos = Vector(-5.60, 2.2, 2.48)
 SWEP.IronSightsAng = Vector(0.0, 0.0, 0.0)
 
 SWEP.IsThingMultiAmmo = true
@@ -124,5 +124,34 @@ hook.Add("SetupMove", "TheThing_LMGSpeedPenalty", function(ply, mv, cmd)
 		mv:SetMaxClientSpeed(mv:GetMaxClientSpeed() * wep.MoveSpeedMult)
 	end
 end)
+
+if CLIENT then
+	function SWEP:DoDrawCrosshair(x, y)
+		return (self.ADSBlend or 0) > 0.55
+	end
+	function SWEP:DrawWorldModel()
+		local owner = self:GetOwner()
+		if not IsValid(owner) then self:DrawModel() return end
+		local b = owner:LookupBone("ValveBiped.Bip01_R_Hand")
+		if not b then self:DrawModel() return end
+		local pos, ang = owner:GetBonePosition(b)
+		if not pos or not ang then self:DrawModel() return end
+		if not IsValid(self.WMEnt) and file.Exists(self.WorldModel, "GAME") then
+			self.WMEnt = ClientsideModel(self.WorldModel, RENDERGROUP_OPAQUE)
+			if IsValid(self.WMEnt) then self.WMEnt:SetNoDraw(true) end
+		end
+		if IsValid(self.WMEnt) then
+			local wAng = Angle(ang.p, ang.y, ang.r)
+			wAng:RotateAroundAxis(wAng:Right(), -10)
+			self.WMEnt:SetRenderOrigin(pos + wAng:Forward() * 6.5 + wAng:Right() * 1.2 - wAng:Up() * 1.6)
+			self.WMEnt:SetRenderAngles(wAng)
+			self.WMEnt:SetupBones()
+			self.WMEnt:DrawModel()
+		end
+	end
+	function SWEP:OnRemove()
+		if IsValid(self.WMEnt) then self.WMEnt:Remove() end
+	end
+end
 
 list.Add("NPCUsableWeapons", { class = "weapon_thing_lmg", title = "Outpost 7.62mm LMG" })

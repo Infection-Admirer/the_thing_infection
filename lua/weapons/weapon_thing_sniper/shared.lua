@@ -19,9 +19,9 @@ SWEP.Primary.DefaultClip = 20
 SWEP.Primary.Automatic = false
 SWEP.Primary.Ammo = "thing_sniper_match"
 
-SWEP.ViewModel = Model("models/weapons/c_crossbow.mdl")
-SWEP.WorldModel = Model("models/weapons/w_snip_awp.mdl")
-SWEP.UseHands = true
+SWEP.ViewModel = Model("models/the_thing/v_thing_sniper_v2.mdl")
+SWEP.WorldModel = Model("models/the_thing/w_thing_sniper_v2.mdl")
+SWEP.UseHands = false
 
 SWEP.IsThingMultiAmmo = true
 SWEP.WeaponLabel = ".308 SNIPER"
@@ -140,6 +140,32 @@ function SWEP:FireModeBullet(owner, src, dir, isNPC)
 end
 
 if CLIENT then
+	function SWEP:PreDrawViewModel()
+		if self:GetScopeLevel() > 0 then return true end
+	end
+	function SWEP:DrawWorldModel()
+		local owner = self:GetOwner()
+		if not IsValid(owner) then self:DrawModel() return end
+		local b = owner:LookupBone("ValveBiped.Bip01_R_Hand")
+		if not b then self:DrawModel() return end
+		local pos, ang = owner:GetBonePosition(b)
+		if not pos or not ang then self:DrawModel() return end
+		if not IsValid(self.WMEnt) and file.Exists(self.WorldModel, "GAME") then
+			self.WMEnt = ClientsideModel(self.WorldModel, RENDERGROUP_OPAQUE)
+			if IsValid(self.WMEnt) then self.WMEnt:SetNoDraw(true) end
+		end
+		if IsValid(self.WMEnt) then
+			local wAng = Angle(ang.p, ang.y, ang.r)
+			wAng:RotateAroundAxis(wAng:Right(), -8)
+			self.WMEnt:SetRenderOrigin(pos + wAng:Forward() * 6.0 + wAng:Right() * 0.8 - wAng:Up() * 1.4)
+			self.WMEnt:SetRenderAngles(wAng)
+			self.WMEnt:SetupBones()
+			self.WMEnt:DrawModel()
+		end
+	end
+	function SWEP:OnRemove()
+		if IsValid(self.WMEnt) then self.WMEnt:Remove() end
+	end
 	function SWEP:TranslateFOV(fov)
 		local sl = self:GetScopeLevel()
 		if sl == 1 then return 28 end

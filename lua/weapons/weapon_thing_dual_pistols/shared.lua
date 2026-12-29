@@ -28,6 +28,11 @@ SWEP.WorldModel = Model("models/weapons/w_pistol.mdl")
 SWEP.UseHands = false
 
 SWEP.IsThingMultiAmmo = true
+SWEP.DualViewModel = "models/weapons/v_pistol.mdl"
+SWEP.FlipWorldModel180 = true
+SWEP.DualSideOffset = 1.4
+SWEP.DualFwdOffset = -1.5
+SWEP.DualUpOffset = -0.5
 SWEP.WeaponLabel = "DUAL 9MM"
 SWEP.SingleClipCap = 15
 SWEP.FireSound = "weapons/pistol/pistol_fire2.wav"
@@ -242,58 +247,105 @@ function SWEP:Think()
 end
 
 if CLIENT then
+	local MIRROR_MAT = Matrix()
+	MIRROR_MAT:Scale(Vector(1, -1, 1))
+
 	function SWEP:PreDrawViewModel() render.SetBlend(0) end
 	function SWEP:ViewModelDrawn()
 		render.SetBlend(1)
 		local ply = LocalPlayer()
 		if not IsValid(ply) then return end
-		if not IsValid(self.DualL) then
-			self.DualL = ClientsideModel(self.WorldModel, RENDERGROUP_OPAQUE)
-			if IsValid(self.DualL) then self.DualL:SetNoDraw(true) end
+		local vmMdl = self.DualViewModel or self.ViewModel
+		if not IsValid(self.DualR) or self.DualR:GetModel() ~= vmMdl then
+			if IsValid(self.DualR) then self.DualR:Remove() end
+			self.DualR = ClientsideModel(vmMdl, RENDERGROUP_OPAQUE)
+			if IsValid(self.DualR) then
+				self.DualR:SetNoDraw(true)
+				local idleSeq = self.DualR:LookupSequence("idle") or self.DualR:LookupSequence("idle01") or 0
+				self.DualR:ResetSequence(idleSeq)
+			end
 		end
-		if not IsValid(self.DualR) then
-			self.DualR = ClientsideModel(self.WorldModel, RENDERGROUP_OPAQUE)
-			if IsValid(self.DualR) then self.DualR:SetNoDraw(true) end
+		if not IsValid(self.DualL) or self.DualL:GetModel() ~= vmMdl then
+			if IsValid(self.DualL) then self.DualL:Remove() end
+			self.DualL = ClientsideModel(vmMdl, RENDERGROUP_OPAQUE)
+			if IsValid(self.DualL) then
+				self.DualL:SetNoDraw(true)
+				local idleSeq = self.DualL:LookupSequence("idle") or self.DualL:LookupSequence("idle01") or 0
+				self.DualL:ResetSequence(idleSeq)
+			end
 		end
+
 		local eyePos, eyeAng = ply:EyePos(), ply:EyeAngles()
 		local lAge, rAge = CurTime() - self:GetLeftKickTime(), CurTime() - self:GetRightKickTime()
-		local lKick = (lAge >= 0 and lAge < 0.14) and math.sin((1 - lAge / 0.14) * math.pi * 0.5) or 0
-		local rKick = (rAge >= 0 and rAge < 0.14) and math.sin((1 - rAge / 0.14) * math.pi * 0.5) or 0
+		local lKick = (lAge >= 0 and lAge < 0.16) and math.sin((1 - lAge / 0.16) * math.pi * 0.5) or 0
+		local rKick = (rAge >= 0 and rAge < 0.16) and math.sin((1 - rAge / 0.16) * math.pi * 0.5) or 0
+		local sideOff = self.DualSideOffset or 1.4
+		local fwdOff = self.DualFwdOffset or -1.5
+		local upOff = self.DualUpOffset or -0.5
 
-		if IsValid(self.DualL) then
-			local lPos = eyePos + eyeAng:Forward() * (20 - lKick * 2.5) - eyeAng:Right() * 8.5 - eyeAng:Up() * (5.5 - lKick * 1.2)
-			local lAng = Angle(eyeAng.p - lKick * 14, eyeAng.y, eyeAng.r)
-			self.DualL:SetRenderOrigin(lPos); self.DualL:SetRenderAngles(lAng); self.DualL:SetupBones(); self.DualL:DrawModel()
-		end
+		-- Right held weapon model (facing straight FORWARD +X)
 		if IsValid(self.DualR) then
-			local rPos = eyePos + eyeAng:Forward() * (20 - rKick * 2.5) + eyeAng:Right() * 8.5 - eyeAng:Up() * (5.5 - rKick * 1.2)
-			local rAng = Angle(eyeAng.p - rKick * 14, eyeAng.y, eyeAng.r)
-			self.DualR:SetRenderOrigin(rPos); self.DualR:SetRenderAngles(rAng); self.DualR:SetupBones(); self.DualR:DrawModel()
+			local rPos = eyePos + eyeAng:Forward() * (fwdOff - rKick * 2.2) + eyeAng:Right() * sideOff + eyeAng:Up() * (upOff + rKick * 0.6)
+			local rAng = Angle(eyeAng.p - rKick * 11, eyeAng.y, eyeAng.r)
+			self.DualR:SetRenderOrigin(rPos)
+			self.DualR:SetRenderAngles(rAng)
+			self.DualR:SetupBones()
+			self.DualR:DrawModel()
+		end
+
+		-- Left held weapon model (horizontally mirrored across player's vertical plane so BOTH hands grip & face straight FORWARD +X!)
+		if IsValid(self.DualL) then
+			local lPos = eyePos + eyeAng:Forward() * (fwdOff - lKick * 2.2) - eyeAng:Right() * sideOff + eyeAng:Up() * (upOff + lKick * 0.6)
+			local lAng = Angle(eyeAng.p - lKick * 11, eyeAng.y, eyeAng.r)
+			self.DualL:SetRenderOrigin(lPos)
+			self.DualL:SetRenderAngles(lAng)
+			self.DualL:EnableMatrix("RenderMultiply", MIRROR_MAT)
+			self.DualL:SetupBones()
+			render.CullMode(MATERIAL_CULLMODE_CW)
+			self.DualL:DrawModel()
+			render.CullMode(MATERIAL_CULLMODE_CCW)
+			self.DualL:DisableMatrix("RenderMultiply")
 		end
 	end
+
 	function SWEP:DrawWorldModel()
-		self:DrawModel()
 		local owner = self:GetOwner()
-		if not IsValid(owner) then return end
-		local lb = owner:LookupBone("ValveBiped.Bip01_L_Hand")
-		if not lb then return end
-		if not IsValid(self.DualWorldL) then
-			self.DualWorldL = ClientsideModel(self.WorldModel, RENDERGROUP_OPAQUE)
-			if IsValid(self.DualWorldL) then self.DualWorldL:SetNoDraw(true) end
+		if not IsValid(owner) then
+			self:DrawModel()
+			return
 		end
-		local pos, ang = owner:GetBonePosition(lb)
-		if IsValid(self.DualWorldL) and pos and ang then
-			self.DualWorldL:SetRenderOrigin(pos + ang:Forward() * 4 - ang:Up() * 1)
-			self.DualWorldL:SetRenderAngles(ang)
-			self.DualWorldL:SetupBones()
-			self.DualWorldL:DrawModel()
+		local flipWorld = self.FlipWorldModel180 == true
+		local function drawInHand(slotEntKey, boneName)
+			local b = owner:LookupBone(boneName)
+			if not b then return end
+			local pos, ang = owner:GetBonePosition(b)
+			if not pos or not ang then return end
+			if not IsValid(self[slotEntKey]) then
+				self[slotEntKey] = ClientsideModel(self.WorldModel, RENDERGROUP_OPAQUE)
+				if IsValid(self[slotEntKey]) then self[slotEntKey]:SetNoDraw(true) end
+			end
+			if IsValid(self[slotEntKey]) then
+				local wAng = Angle(ang.p, ang.y, ang.r)
+				if flipWorld then
+					-- w_pistol.mdl muzzle points along -X: rotate 180 deg around Up so third-person dual pistols face FORWARDS!
+					wAng:RotateAroundAxis(wAng:Up(), 180)
+				end
+				self[slotEntKey]:SetRenderOrigin(pos + wAng:Forward() * (flipWorld and -3.0 or 4.0) - wAng:Up() * 1.2)
+				self[slotEntKey]:SetRenderAngles(wAng)
+				self[slotEntKey]:SetupBones()
+				self[slotEntKey]:DrawModel()
+			end
 		end
+		drawInHand("DualWorldR", "ValveBiped.Bip01_R_Hand")
+		drawInHand("DualWorldL", "ValveBiped.Bip01_L_Hand")
 	end
+
 	function SWEP:OnRemove()
 		render.SetBlend(1)
 		if IsValid(self.DualL) then self.DualL:Remove() end
 		if IsValid(self.DualR) then self.DualR:Remove() end
 		if IsValid(self.DualWorldL) then self.DualWorldL:Remove() end
+		if IsValid(self.DualWorldR) then self.DualWorldR:Remove() end
 	end
 	function SWEP:DrawHUD()
 		if THE_THING.ClientCVars and THE_THING.ClientCVars.HideOverlays and THE_THING.ClientCVars.HideOverlays:GetBool() then return end

@@ -30,6 +30,11 @@ SWEP.UseHands = false
 
 SWEP.IsThingMultiAmmo = true
 SWEP.IsRevolverDual = true
+SWEP.DualViewModel = "models/weapons/v_357.mdl"
+SWEP.FlipWorldModel180 = false
+SWEP.DualSideOffset = 1.6
+SWEP.DualFwdOffset = -1.5
+SWEP.DualUpOffset = -0.6
 SWEP.WeaponLabel = "DUAL .357"
 SWEP.SingleClipCap = 6
 SWEP.FireSound = "weapons/357/357_fire2.wav"
