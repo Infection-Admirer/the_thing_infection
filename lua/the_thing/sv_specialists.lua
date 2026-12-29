@@ -1506,49 +1506,90 @@ timer.Create("TheThing_SpecialistAILoop", 1.2, 0, function()
 						end
 					end
 				else
-					-- Priority 1: Defibrillate any unburned dead NPC or Player corpse within 750u (<= 20s)!
-					local bestRag, bestRD = nil, 750 * 750
+					-- Priority 1: Defibrillate any unburned dead Player or NPC corpse within 1250u (strongly prioritizing fallen players!)
+					local bestRag, bestRec, bestScore, bestRD = nil, nil, math.huge, math.huge
 					for rag, rRec in pairs(THE_THING.RevivableCorpses or {}) do
-						if IsValid(rag) and not rRec.burned and not rag:IsOnFire() then
-							local validTime = (rRec.isThingCorpse) or (now <= (rRec.expiresAt or 0))
-							if validTime then
-								local dSq = nPos:DistToSqr(rag:GetPos())
-								if dSq < bestRD then
-									bestRD = dSq
-									bestRag = rag
+						local canTouch = (rRec.isPlayer and not rRec.wasInfected and not rRec.isThingCorpse) or (not rRec.burned and not rag:IsOnFire())
+						if IsValid(rag) and canTouch then
+							if rRec.isPlayer and (not IsValid(rRec.ply) or rRec.ply:Alive()) then
+								THE_THING.RevivableCorpses[rag] = nil
+							else
+								local validTime = (rRec.isThingCorpse) or (now <= (rRec.expiresAt or 0))
+								if validTime then
+									local ragPos = rag:GetPos()
+									local dSq = nPos:DistToSqr(ragPos)
+									if dSq <= (1250 * 1250) then
+										-- Dead players get strong priority over dead NPCs so Medics rush to save players first!
+										local score = rRec.isPlayer and (dSq * 0.25) or dSq
+										if score < bestScore then
+											bestScore = score
+											bestRD = dSq
+											bestRag = rag
+											bestRec = rRec
+										end
+									end
 								end
 							end
 						end
 					end
 
 					if IsValid(bestRag) then
-						-- Check no active Thing is right on top of the corpse (< 200u)
+						local ragPos = bestRag:GetPos()
+						-- Only abort if an active Thing is literally standing right on top of the corpse (< 120u)
 						local tooHot = false
 						for _, t in ipairs(activeThings) do
-							if t:GetPos():DistToSqr(bestRag:GetPos()) < (200 * 200) then tooHot = true break end
+							if IsValid(t) and t:Health() > 0 and t:GetPos():DistToSqr(ragPos) < (120 * 120) then
+								tooHot = true
+								break
+							end
 						end
 						if not tooHot then
-							if bestRD <= (95 * 95) then
+							npc.ThingSpecialistBusy = true
+							-- Notify fallen player once that this Medic is rushing to revive them!
+							if bestRec and bestRec.isPlayer and IsValid(bestRec.ply) and not bestRec.medicAnnounced then
+								bestRec.medicAnnounced = true
+								local mName = THE_THING.GetSubjectName and THE_THING.GetSubjectName(npc) or "A Medic"
+								bestRec.ply:ChatPrint("[MEDIC] " .. mName .. " is rushing to defibrillate you — hold on!")
+							end
+
+							if bestRD <= (140 * 140) then
 								if now >= (rec.nextDefib or 0) then
-									rec.nextDefib = now + 2.8
-									npc:EmitSound("ambient/energy/weld2.wav", 78, 128, 0.85)
-									timer.Simple(1.2, function()
+									rec.nextDefib = now + 2.6
+									-- Face the corpse & stop walking while charging the paddles!
+									local faceAng = (ragPos - nPos):Angle()
+									npc:SetAngles(Angle(0, faceAng.y, 0))
+									if npc.StopMoving then npc:StopMoving() end
+									npc:EmitSound("ambient/energy/weld2.wav", 82, 128, 0.90)
+
+									-- Extend death prompt window slightly while Medic is actively mid-charge so it never expires 0.2s early!
+									if bestRec then
+										bestRec.expiresAt = math.max(bestRec.expiresAt or 0, now + 2.0)
+										if bestRec.isPlayer and IsValid(bestRec.ply) then
+											local st = THE_THING.PlayerDeathStates and THE_THING.PlayerDeathStates[bestRec.ply]
+											if st and st.mode == "revivable" then
+												st.endTime = math.max(st.endTime or 0, now + 2.0)
+											end
+											bestRec.ply:ChatPrint("[MEDIC] Charging defibrillator — CLEAR!")
+										end
+									end
+
+									timer.Simple(1.15, function()
 										if IsValid(npc) and npc:Health() > 0 and IsValid(bestRag) and THE_THING.AttemptDefibCorpse then
 											THE_THING.AttemptDefibCorpse(npc, bestRag)
+											npc.ThingSpecialistBusy = false
 										end
 									end)
 								end
-							elseif npc.SetLastPosition and npc.SetSchedule then
-								for _, d in ipairs(ents.FindInSphere(nPos + npc:GetForward() * 44, 78)) do
-									if THE_THING.IsNPCWalkableDoor and THE_THING.IsNPCWalkableDoor(d, false, nPos) then
-										d:Fire("Open", "", 0)
-									end
-								end
-								npc:SetLastPosition(bestRag:GetPos())
-								npc:SetSchedule(SCHED_FORCED_GO_RUN)
+							else
+								-- Use full NavMesh A* + door-opening sprint pathing so Medics cross rooms & doorways reliably!
+								if npc.SetEnemy then npc:SetEnemy(NULL) end
+								AdvanceSecurityAlongPath(npc, rec, ragPos, true, now)
 							end
+						else
+							npc.ThingSpecialistBusy = false
 						end
 					elseif now >= (rec.nextHeal or 0) then
+						npc.ThingSpecialistBusy = false
 						-- Priority 2: Heal wounded living allies/players (< 75% HP) within 550u!
 						local patient, bestPD = nil, 550 * 550
 						for _, ent in ipairs(ents.FindInSphere(nPos, 550)) do

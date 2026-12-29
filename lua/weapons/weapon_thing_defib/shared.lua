@@ -47,18 +47,23 @@ function SWEP:Deploy()
 end
 
 function SWEP:FindTargetCorpse(owner)
+	local function isCorpse(ent)
+		if not IsValid(ent) then return false end
+		local cls = ent:GetClass()
+		return cls == "prop_ragdoll" or cls == "hl2mp_ragdoll"
+	end
 	local tr = util.TraceHull({
 		start = owner:GetShootPos(),
-		endpos = owner:GetShootPos() + owner:GetAimVector() * 92,
-		mins = Vector(-10, -10, -10),
-		maxs = Vector(10, 10, 10),
+		endpos = owner:GetShootPos() + owner:GetAimVector() * 98,
+		mins = Vector(-12, -12, -12),
+		maxs = Vector(12, 12, 12),
 		filter = owner,
 	})
-	if IsValid(tr.Entity) and tr.Entity:GetClass() == "prop_ragdoll" then
+	if isCorpse(tr.Entity) then
 		return tr.Entity
 	end
-	for _, ent in ipairs(ents.FindInSphere(owner:GetPos(), 85)) do
-		if IsValid(ent) and ent:GetClass() == "prop_ragdoll" then
+	for _, ent in ipairs(ents.FindInSphere(owner:GetPos(), 95)) do
+		if isCorpse(ent) then
 			return ent
 		end
 	end

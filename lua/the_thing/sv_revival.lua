@@ -11,6 +11,37 @@ local function GetDefibWindow()
 	return (THE_THING.CVars and THE_THING.CVars.DefibWindow) and THE_THING.CVars.DefibWindow:GetFloat() or 20.0
 end
 
+function THE_THING.IsCorpseRagdoll(ent)
+	if not IsValid(ent) then return false end
+	local cls = ent:GetClass()
+	return cls == "prop_ragdoll" or cls == "hl2mp_ragdoll"
+end
+
+local function FindSafeRevivePos(basePos, fallbackPos, filterEnt)
+	local candidates = {
+		basePos + Vector(0, 0, 12),
+		basePos + Vector(0, 0, 28),
+		fallbackPos and (fallbackPos + Vector(0, 0, 12)) or nil,
+		fallbackPos and (fallbackPos + Vector(0, 0, 28)) or nil,
+	}
+	for _, cand in ipairs(candidates) do
+		if cand then
+			local tr = util.TraceHull({
+				start = cand,
+				endpos = cand - Vector(0, 0, 40),
+				mins = Vector(-16, -16, 0),
+				maxs = Vector(16, 16, 72),
+				filter = filterEnt,
+				mask = MASK_PLAYERSOLID,
+			})
+			if not tr.StartSolid then
+				return tr.Hit and (tr.HitPos + Vector(0, 0, 4)) or cand
+			end
+		end
+	end
+	return (fallbackPos or basePos) + Vector(0, 0, 12)
+end
+
 local function SavePlayerWeapons(ply)
 	local listWeps = {}
 	if not IsValid(ply) then return listWeps end
@@ -184,13 +215,21 @@ end)
 -- Attempt to defibrillate any target ragdoll corpse (called by weapon_thing_defib & Doctor NPCs!)
 function THE_THING.AttemptDefibCorpse(reviver, rag)
 	if not SERVER or not IsValid(reviver) or not IsValid(rag) then return false, "invalid" end
-	if rag:GetClass() ~= "prop_ragdoll" then return false, "not_corpse" end
-	if rag:IsOnFire() then return false, "burned" end
+	if not THE_THING.IsCorpseRagdoll(rag) then return false, "not_corpse" end
 
 	local rec = THE_THING.RevivableCorpses[rag]
-	if rec and rec.burned then return false, "burned" end
-
 	local isInfected = THE_THING.IsCorpseInfected(rag, rec)
+
+	-- Fire chars & neutralizes Infected/Thing corpses (and non-player corpses), while Medics can extinguish & revive clean fallen players!
+	if (rag:IsOnFire() or (rec and rec.burned)) then
+		if isInfected or not (rec and rec.isPlayer) then
+			return false, "burned"
+		else
+			rag:Extinguish()
+			if rec then rec.burned = false end
+		end
+	end
+
 	if isInfected then
 		-- Authentic 1982 shock horror: infected corpses bite off the reviver's hands!
 		THE_THING.TriggerDefibHandsSevered(reviver, rag)
@@ -198,15 +237,29 @@ function THE_THING.AttemptDefibCorpse(reviver, rag)
 	end
 
 	if not rec then return false, "expired" end
+	if rec.isPlayer and (not IsValid(rec.ply) or rec.ply:Alive()) then
+		THE_THING.RevivableCorpses[rag] = nil
+		return false, "already_alive"
+	end
 	if CurTime() > (rec.expiresAt or 0) then
 		THE_THING.RevivableCorpses[rag] = nil
 		return false, "expired"
 	end
 
-	local pos = rag:GetPos() + Vector(0, 0, 8)
+	local rawPos = rag:GetPos()
+	local pos = FindSafeRevivePos(rawPos, rec.deathPos, { rag, reviver })
 	local ang = Angle(0, rag:GetAngles().y, 0)
 	THE_THING.RevivableCorpses[rag] = nil
 	if THE_THING.EdibleCorpses then THE_THING.EdibleCorpses[rag] = nil end
+
+	-- Crisp electric shock spark burst right at the defibrillated chest!
+	local ed = EffectData()
+	ed:SetOrigin(rawPos + Vector(0, 0, 14))
+	ed:SetNormal(Vector(0, 0, 1))
+	ed:SetMagnitude(2)
+	ed:SetScale(1.4)
+	util.Effect("StunstickImpact", ed, true, true)
+
 	rag:Remove()
 
 	if rec.isPlayer and IsValid(rec.ply) then
@@ -219,7 +272,8 @@ function THE_THING.AttemptDefibCorpse(reviver, rag)
 		ply:SetHealth(45)
 		RestorePlayerWeapons(ply, rec.savedWeapons)
 		ply:EmitSound("ambient/energy/zap" .. math.random(5, 7) .. ".wav", 86, 108, 0.9)
-		ply:ChatPrint("[REVIVED] You were defibrillated back to life!")
+		local revName = (reviver:IsNPC() and THE_THING.GetSubjectName and THE_THING.GetSubjectName(reviver)) or (reviver:IsPlayer() and reviver:Nick()) or "a Medic"
+		ply:ChatPrint("[REVIVED] " .. revName .. " defibrillated you back to life!")
 		if THE_THING.BroadcastWitnessedTrust then
 			THE_THING.BroadcastWitnessedTrust(reviver, pos, 700, 20, "Defibrillated a fallen ally", true)
 		end
@@ -330,17 +384,36 @@ hook.Add("PlayerDeath", "TheThing_RevivalAndThingCorpseDeath", function(victim, 
 		wasInfected = true
 	end
 
-	-- Create a tracked server ragdoll if needed (so Defib / Doctor / burning works seamlessly!)
-	if not IsValid(rag) then
-		rag = ents.Create("prop_ragdoll")
-		if IsValid(rag) then
-			rag:SetModel(victim:GetModel())
-			rag:SetPos(deathPos)
-			rag:SetAngles(Angle(0, deathAng.y, 0))
-			rag:Spawn()
-			rag:Activate()
-			rag:SetCollisionGroup(COLLISION_GROUP_DEBRIS_TRIGGER)
+	-- Replace GMod's non-interactive hl2mp_ragdoll with a real physics server prop_ragdoll so Medics, Defib SWEP & Fire work reliably!
+	local oldRag = victim:GetRagdollEntity()
+	if IsValid(oldRag) then oldRag:Remove() end
+	-- Also clean up any hl2mp_ragdoll created right after this hook by GAMEMODE:PlayerDeath!
+	timer.Simple(0, function()
+		if IsValid(victim) and not victim:Alive() then
+			local defaultRag = victim:GetRagdollEntity()
+			if IsValid(defaultRag) and defaultRag:GetClass() == "hl2mp_ragdoll" then
+				defaultRag:Remove()
+			end
 		end
+	end)
+
+	local rag = ents.Create("prop_ragdoll")
+	if IsValid(rag) then
+		rag:SetModel(victim:GetModel())
+		rag:SetSkin(victim:GetSkin() or 0)
+		rag:SetPos(deathPos + Vector(0, 0, 6))
+		rag:SetAngles(Angle(0, deathAng.y, 0))
+		rag:Spawn()
+		rag:Activate()
+		rag:SetCollisionGroup(COLLISION_GROUP_DEBRIS_TRIGGER)
+		local vel = victim:GetVelocity()
+		for i = 0, rag:GetPhysicsObjectCount() - 1 do
+			local phys = rag:GetPhysicsObjectNum(i)
+			if IsValid(phys) then
+				phys:SetVelocity(vel * 0.65)
+			end
+		end
+		SafeRemoveEntityDelayed(rag, 90)
 	end
 
 	local allowPlayerReviveAsThing = (THE_THING.CVars.PlayerCorpseRevive == nil) or THE_THING.CVars.PlayerCorpseRevive:GetBool()
@@ -350,6 +423,7 @@ hook.Add("PlayerDeath", "TheThing_RevivalAndThingCorpseDeath", function(victim, 
 		THE_THING.RevivableCorpses[rag] = {
 			isPlayer = true,
 			ply = victim,
+			deathPos = deathPos,
 			savedWeapons = savedWeps,
 			model = victim:GetModel(),
 			wasInfected = wasInfected,
@@ -492,7 +566,7 @@ timer.Create("TheThing_RevivableCorpseSweep", 1.0, 0, function()
 	for rag, rec in pairs(THE_THING.RevivableCorpses) do
 		if not IsValid(rag) then
 			THE_THING.RevivableCorpses[rag] = nil
-		elseif rag:IsOnFire() then
+		elseif rag:IsOnFire() and (rec.isThingCorpse or rec.wasInfected or not rec.isPlayer) then
 			rec.burned = true
 		elseif not rec.isThingCorpse and now > (rec.expiresAt or 0) then
 			THE_THING.RevivableCorpses[rag] = nil
@@ -503,6 +577,12 @@ end)
 hook.Add("PlayerSpawn", "TheThing_ClearHandsSeveredOnSpawn", function(ply)
 	THE_THING.HandsSeveredActors[ply] = nil
 	THE_THING.PlayerDeathStates[ply] = nil
+	-- Remove any stale revivable corpse record belonging to this now-living player!
+	for rag, rec in pairs(THE_THING.RevivableCorpses) do
+		if rec.isPlayer and rec.ply == ply then
+			THE_THING.RevivableCorpses[rag] = nil
+		end
+	end
 	SendDeathPrompt(ply, false, "", 0)
 	net.Start("TheThing_HandsSeveredFX")
 		net.WriteBool(false)
