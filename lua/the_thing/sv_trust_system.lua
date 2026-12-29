@@ -54,7 +54,8 @@ function THE_THING.EnsureTrustRecord(observer, subject)
 	THE_THING.Trust[observer] = THE_THING.Trust[observer] or {}
 	local rec = THE_THING.Trust[observer][subject]
 	if not rec then
-		local baseScore = IsSameFaction(observer, subject) and 60 or 38
+		local isPrepper = (observer.ThingSpecialistRole == "prepper" or observer.ThingSpecialistRole == "combine_prepper")
+		local baseScore = IsSameFaction(observer, subject) and (isPrepper and 45 or 60) or (isPrepper and 28 or 38)
 		rec = {
 			score = baseScore,
 			lastUpdate = CurTime(),
@@ -72,7 +73,8 @@ function THE_THING.GetTrust(observer, subject)
 	if not IsValid(observer) or not IsValid(subject) then return 50 end
 	local rec = THE_THING.Trust[observer] and THE_THING.Trust[observer][subject]
 	if not rec then
-		return IsSameFaction(observer, subject) and 60 or 38
+		local isPrepper = (observer.ThingSpecialistRole == "prepper" or observer.ThingSpecialistRole == "combine_prepper")
+		return IsSameFaction(observer, subject) and (isPrepper and 45 or 60) or (isPrepper and 28 or 38)
 	end
 	return rec.score
 end
@@ -233,6 +235,10 @@ function THE_THING.ModifyTrust(observer, subject, delta, reason)
 	end
 
 	local prev = rec.score
+	-- Doomsday Preppers gain positive trust much more slowly (0.35x) while keeping full suspicion penalties!
+	if delta > 0 and (observer.ThingSpecialistRole == "prepper" or observer.ThingSpecialistRole == "combine_prepper") then
+		delta = math.max(1, math.Round(delta * 0.35))
+	end
 	rec.score = math.Clamp(rec.score + delta, 0, 100)
 	rec.lastUpdate = CurTime()
 	if reason and reason ~= "" then

@@ -108,7 +108,7 @@ end
 -- Spawn any of the 8 specialist NPC archetypes on a native HL2 npc_citizen / npc_combine_s rig!
 function THE_THING.SpawnSpecialistNPC(role, pos, ang)
 	if not SERVER then return nil end
-	local isCombine = (role == "combine_scientist" or role == "combine_prepper" or role == "combine_flameteam" or role == "combine_trapper" or role == "combine_security")
+	local isCombine = (role == "combine_scientist" or role == "combine_prepper" or role == "combine_flameteam" or role == "combine_trapper" or role == "combine_security" or role == "combine_doctor")
 	local baseClass = isCombine and "npc_combine_s" or "npc_citizen"
 
 	local npc = ents.Create(baseClass)
@@ -163,6 +163,17 @@ function THE_THING.SpawnSpecialistNPC(role, pos, ang)
 		npc:SetKeyValue("additionalequipment", "weapon_ar2")
 		npc:SetModel(secMdl)
 		THE_THING.SubjectNames[npc] = string.format("Combine Security #%02d", THE_THING.NextSubjectNum)
+		THE_THING.NextSubjectNum = THE_THING.NextSubjectNum + 1
+	elseif role == "doctor" then
+		npc:SetKeyValue("citizentype", "3")
+		npc:SetKeyValue("additionalequipment", "weapon_thing_pistol")
+		npc:SetModel("models/Humans/Group03m/male_07.mdl")
+		THE_THING.SubjectNames[npc] = string.format("Doctor #%02d", THE_THING.NextSubjectNum)
+		THE_THING.NextSubjectNum = THE_THING.NextSubjectNum + 1
+	elseif role == "combine_doctor" then
+		npc:SetKeyValue("additionalequipment", "weapon_smg1")
+		npc:SetModel("models/Combine_Soldier.mdl")
+		THE_THING.SubjectNames[npc] = string.format("Combine Medic #%02d", THE_THING.NextSubjectNum)
 		THE_THING.NextSubjectNum = THE_THING.NextSubjectNum + 1
 	end
 
@@ -235,6 +246,21 @@ function THE_THING.SpawnSpecialistNPC(role, pos, ang)
 		if npc.SetCurrentWeaponProficiency then
 			npc:SetCurrentWeaponProficiency(WEAPON_PROFICIENCY_VERY_GOOD)
 		end
+		if npc.CapabilitiesAdd then
+			npc:CapabilitiesAdd(bit.bor(CAP_OPEN_DOORS or 0, CAP_AUTO_DOORS or 0))
+		end
+	elseif role == "doctor" then
+		npc:SetModel("models/Humans/Group03m/male_07.mdl")
+		npc:SetHealth(120)
+		npc:SetMaxHealth(120)
+		if npc.CapabilitiesAdd then
+			npc:CapabilitiesAdd(bit.bor(CAP_OPEN_DOORS or 0, CAP_AUTO_DOORS or 0))
+		end
+	elseif role == "combine_doctor" then
+		npc:SetModel("models/Combine_Soldier.mdl")
+		npc:SetColor(Color(235, 195, 195))
+		npc:SetHealth(145)
+		npc:SetMaxHealth(145)
 		if npc.CapabilitiesAdd then
 			npc:CapabilitiesAdd(bit.bor(CAP_OPEN_DOORS or 0, CAP_AUTO_DOORS or 0))
 		end
@@ -1171,14 +1197,20 @@ timer.Create("TheThing_SpecialistAILoop", 1.2, 0, function()
 								rec.barricadesBuilt = (rec.barricadesBuilt or 0) + 1
 							end
 						end
-						-- Shoot/torch uninvited outsiders who approach our barricaded holdout!
-						for _, outsider in ipairs(ents.FindInSphere(rec.holdoutOrigin, 230)) do
-							if IsValid(outsider) and outsider ~= npc and outsider:IsNPC() and outsider:Health() > 0 and not rec.guests[outsider] and not THE_THING.IsThingMonster(outsider) then
-								if npc.AddEntityRelationship then
-									npc:AddEntityRelationship(outsider, D_HT, 90)
-									THE_THING.FireNPCFlamethrowerBurst(npc, outsider:WorldSpaceCenter())
+						-- Guard holdout calmly: ONLY engage confirmed Things or actors whose Trust has actually dropped to HOSTILE (< 15)!
+						-- (No longer flames random innocent NPCs!)
+						for _, outsider in ipairs(ents.FindInSphere(rec.holdoutOrigin, 280)) do
+							if IsValid(outsider) and outsider ~= npc and (outsider:IsNPC() or outsider:IsPlayer()) and outsider:Health() > 0 then
+								local isConfirmedThing = THE_THING.IsThingMonster(outsider)
+								local trustScore = (THE_THING.GetTrust and not isConfirmedThing) and THE_THING.GetTrust(npc, outsider) or 50
+								if isConfirmedThing or trustScore < 15 then
+									if npc.AddEntityRelationship then
+										local tgt = (isConfirmedThing and IsValid(outsider.NPCTargetBullseye)) and outsider.NPCTargetBullseye or outsider
+										npc:AddEntityRelationship(tgt, D_HT, 95)
+										THE_THING.FireNPCFlamethrowerBurst(npc, outsider:WorldSpaceCenter())
+									end
+									break
 								end
-								break
 							end
 						end
 					end
@@ -1445,6 +1477,101 @@ timer.Create("TheThing_SpecialistAILoop", 1.2, 0, function()
 								if nPos:Distance(rec.holdoutOrigin) > 160 then
 									AdvanceSecurityAlongPath(npc, rec, rec.holdoutOrigin, false, now)
 								end
+							end
+						end
+					end
+				end
+
+			-- ================================================================
+			-- 6. OUTPOST DOCTOR & COMBINE MEDIC AI (20s Defibrillation + Allied Healing!)
+			-- ================================================================
+			elseif role == "doctor" or role == "combine_doctor" then
+				if THE_THING.HandsSeveredActors and THE_THING.HandsSeveredActors[npc] then
+					-- Bleeding out after infected-corpse defib trap!
+				elseif isInfected then
+					-- Infected Doctor secretly avoids genuine revivals & can assimilate isolated wounded patients!
+					if now >= (rec.nextLure or 0) then
+						for _, vic in ipairs(ents.FindInSphere(nPos, 110)) do
+							if IsValid(vic) and vic ~= npc and not THE_THING.IsInfected(vic) and vic:Health() > 0 then
+								if (vic:IsNPC() and THE_THING.CanInfectNPC(vic)) and THE_THING.CountWitnesses(npc, vic, 420) == 0 then
+									rec.nextLure = now + 18.0
+									THE_THING.PlaySilentAssimilateSequence(npc, vic, function()
+										if IsValid(vic) and not (THE_THING.HasHazmat and THE_THING.HasHazmat(vic)) then
+											THE_THING.InfectNPC(vic, npc, false)
+										end
+									end)
+									break
+								end
+							end
+						end
+					end
+				else
+					-- Priority 1: Defibrillate any unburned dead NPC or Player corpse within 750u (<= 20s)!
+					local bestRag, bestRD = nil, 750 * 750
+					for rag, rRec in pairs(THE_THING.RevivableCorpses or {}) do
+						if IsValid(rag) and not rRec.burned and not rag:IsOnFire() then
+							local validTime = (rRec.isThingCorpse) or (now <= (rRec.expiresAt or 0))
+							if validTime then
+								local dSq = nPos:DistToSqr(rag:GetPos())
+								if dSq < bestRD then
+									bestRD = dSq
+									bestRag = rag
+								end
+							end
+						end
+					end
+
+					if IsValid(bestRag) then
+						-- Check no active Thing is right on top of the corpse (< 200u)
+						local tooHot = false
+						for _, t in ipairs(activeThings) do
+							if t:GetPos():DistToSqr(bestRag:GetPos()) < (200 * 200) then tooHot = true break end
+						end
+						if not tooHot then
+							if bestRD <= (95 * 95) then
+								if now >= (rec.nextDefib or 0) then
+									rec.nextDefib = now + 2.8
+									npc:EmitSound("ambient/energy/weld2.wav", 78, 128, 0.85)
+									timer.Simple(1.2, function()
+										if IsValid(npc) and npc:Health() > 0 and IsValid(bestRag) and THE_THING.AttemptDefibCorpse then
+											THE_THING.AttemptDefibCorpse(npc, bestRag)
+										end
+									end)
+								end
+							elseif npc.SetLastPosition and npc.SetSchedule then
+								for _, d in ipairs(ents.FindInSphere(nPos + npc:GetForward() * 44, 78)) do
+									if THE_THING.IsNPCWalkableDoor and THE_THING.IsNPCWalkableDoor(d, false, nPos) then
+										d:Fire("Open", "", 0)
+									end
+								end
+								npc:SetLastPosition(bestRag:GetPos())
+								npc:SetSchedule(SCHED_FORCED_GO_RUN)
+							end
+						end
+					elseif now >= (rec.nextHeal or 0) then
+						-- Priority 2: Heal wounded living allies/players (< 75% HP) within 550u!
+						local patient, bestPD = nil, 550 * 550
+						for _, ent in ipairs(ents.FindInSphere(nPos, 550)) do
+							if IsValid(ent) and ent ~= npc and not THE_THING.IsThingMonster(ent) then
+								if (ent:IsPlayer() and ent:Alive()) or (ent:IsNPC() and ent:Health() > 0) then
+									if ent:Health() < (ent:GetMaxHealth() * 0.75) then
+										local dSq = nPos:DistToSqr(ent:GetPos())
+										if dSq < bestPD then bestPD = dSq; patient = ent end
+									end
+								end
+							end
+						end
+						if IsValid(patient) then
+							if bestPD <= (105 * 105) then
+								rec.nextHeal = now + 7.5
+								patient:SetHealth(math.min(patient:GetMaxHealth(), patient:Health() + 30))
+								patient:EmitSound("items/medshot4.wav", 74, 102, 0.85)
+								if THE_THING.BroadcastWitnessedTrust then
+									THE_THING.BroadcastWitnessedTrust(npc, patient:GetPos(), 600, 10, "Healed a wounded ally", true)
+								end
+							elseif npc.SetLastPosition and npc.SetSchedule then
+								npc:SetLastPosition(patient:GetPos())
+								npc:SetSchedule(SCHED_FORCED_GO)
 							end
 						end
 					end
