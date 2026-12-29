@@ -23,8 +23,8 @@ SWEP.Secondary.DefaultClip = -1
 SWEP.Secondary.Automatic = false
 SWEP.Secondary.Ammo = "none"
 
-SWEP.ViewModel = Model("models/the_thing/v_thing_defib_v2.mdl")
-SWEP.WorldModel = Model("models/the_thing/w_thing_defib.mdl")
+SWEP.ViewModel = Model("models/the_thing/v_thing_defib_v3.mdl")
+SWEP.WorldModel = Model("models/the_thing/w_thing_defib_v3.mdl")
 SWEP.UseHands = false
 
 function SWEP:SetupDataTables()
@@ -36,6 +36,14 @@ function SWEP:Initialize()
 	self:SetHoldType("slam")
 	self:SetCharging(false)
 	self:SetChargeEnd(0)
+end
+
+function SWEP:Deploy()
+	self:SetHoldType("slam")
+	self:SetCharging(false)
+	self:SetChargeEnd(0)
+	self:SendWeaponAnim(ACT_VM_DRAW)
+	return true
 end
 
 function SWEP:FindTargetCorpse(owner)

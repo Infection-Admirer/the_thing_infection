@@ -66,6 +66,7 @@ function SWEP:SetupDataTables()
 	self:NetworkVar("Float", 2, "SwitchEnd")
 	self:NetworkVar("Float", 3, "LeftKickTime")
 	self:NetworkVar("Float", 4, "RightKickTime")
+	self:NetworkVar("Float", 5, "ReloadStart")
 	self:NetworkVar("Int", 0, "AmmoMode")
 	self:NetworkVar("Int", 1, "PendingAmmoMode")
 	self:NetworkVar("String", 0, "ActiveAmmoName")
@@ -114,8 +115,10 @@ function SWEP:CycleAmmoMode(owner)
 	self:SetSwitchStart(CurTime())
 	self:SetSwitchEnd(CurTime() + dur)
 	self:SetReloading(false)
+	self:SetDualADS(false)
 	self:SetNextPrimaryFire(CurTime() + dur + 0.08)
 	self:SetNextSecondaryFire(CurTime() + dur + 0.08)
+	owner:SetAnimation(PLAYER_RELOAD)
 	if SERVER then self:EmitSound(self.ReloadSound, 70, 96, 0.85) end
 end
 
@@ -221,11 +224,28 @@ function SWEP:Reload()
 	local spec = self:GetActiveAmmoSpec()
 	if self:Clip1() >= spec.clipCap and self:Clip2() >= spec.clipCap then return end
 	if not self:IsInfiniteAmmo() and owner:GetAmmoCount(self.Primary.Ammo) <= 0 then return end
+	local dur = self.ReloadDuration or 2.15
+	self:SetDualADS(false)
 	self:SetReloading(true)
-	self:SetReloadEnd(CurTime() + (self.ReloadDuration or 2.15))
-	self:SetNextPrimaryFire(CurTime() + (self.ReloadDuration or 2.15) + 0.05)
-	self:SetNextSecondaryFire(CurTime() + (self.ReloadDuration or 2.15) + 0.05)
-	if SERVER then self:EmitSound(self.ReloadSound, 72, 98, 0.85) end
+	if self.SetReloadStart then self:SetReloadStart(CurTime()) end
+	self:SetReloadEnd(CurTime() + dur)
+	self:SetNextPrimaryFire(CurTime() + dur + 0.05)
+	self:SetNextSecondaryFire(CurTime() + dur + 0.05)
+	owner:SetAnimation(PLAYER_RELOAD)
+	if SERVER then
+		self:EmitSound(self.ReloadSound, 72, 98, 0.85)
+		local wep = self
+		timer.Simple(dur * 0.50, function()
+			if IsValid(wep) and wep:GetReloading() then
+				wep:EmitSound(wep.IsRevolverDual and "weapons/357/357_spin1.wav" or "weapons/pistol/pistol_reload1.wav", 68, 108, 0.72)
+			end
+		end)
+		timer.Simple(dur * 0.80, function()
+			if IsValid(wep) and wep:GetReloading() then
+				wep:EmitSound(wep.IsRevolverDual and "weapons/357/357_reload4.wav" or "weapons/smg1/switch_single.wav", 70, 104, 0.78)
+			end
+		end)
+	end
 end
 
 function SWEP:Think()
@@ -326,19 +346,89 @@ if CLIENT then
 		local rKick = kickCurve(CurTime() - self:GetRightKickTime())
 		local kScale = Lerp(ab, 1.0, 0.45)
 
-		local sideOff = Lerp(ab, self.DualSideOffset or 1.4, self.DualADSSideOffset or -2.75)
-		local fwdOff  = Lerp(ab, self.DualFwdOffset  or -1.5, self.DualADSFwdOffset  or -2.4)
-		local upOff   = Lerp(ab, self.DualUpOffset   or -0.5, self.DualADSUpOffset   or 3.10)
-		local yawIn   = (self.DualADSYawInward  or 2.8)  * ab
-		local rollIn  = (self.DualADSRollInward or 10.5) * ab
+		local sideOff = Lerp(ab, self.DualSideOffset or 1.4, self.DualADSSideOffset or -3.55)
+		local fwdOff  = Lerp(ab, self.DualFwdOffset  or -1.5, self.DualADSFwdOffset  or -2.2)
+		local upOff   = Lerp(ab, self.DualUpOffset   or -0.5, self.DualADSUpOffset   or 3.85)
+		local yawIn   = (self.DualADSYawInward  or 2.2)  * ab
+		local rollIn  = (self.DualADSRollInward or 4.5) * ab
+
+		-- Smooth procedural reload & ammo-switch animation for both pistols and revolvers!
+		local function smoothstep(a, b, x)
+			if x <= a then return 0 end
+			if x >= b then return 1 end
+			local u = (x - a) / (b - a)
+			return u * u * (3 - 2 * u)
+		end
+		local function bell(x, a, peak, b)
+			if x <= a or x >= b then return 0 end
+			if x < peak then return smoothstep(a, peak, x) end
+			return 1 - smoothstep(peak, b, x)
+		end
+
+		local now = CurTime()
+		local relFrac = -1
+		if self:GetReloading() and self:GetReloadEnd() > now then
+			local rEnd = self:GetReloadEnd()
+			local rStart = (self.GetReloadStart and self:GetReloadStart()) or 0
+			if rStart <= 0 or rStart >= rEnd then
+				rStart = rEnd - (self.ReloadDuration or 2.15)
+			end
+			local rDur = math.max(0.15, rEnd - rStart)
+			relFrac = math.Clamp((now - rStart) / rDur, 0, 1)
+		elseif self:IsSwitchingAmmo() then
+			local sStart = self:GetSwitchStart()
+			local sDur = math.max(0.15, self:GetSwitchEnd() - sStart)
+			relFrac = math.Clamp((now - sStart) / sDur, 0, 1)
+		end
+
+		local function getReloadPose(side) -- side: "left" or "right"
+			if relFrac < 0 then return 0, 0, 0, 0, 0, 0 end
+			local isL = (side == "left")
+			local s = isL and 1 or -1 -- +1 = left hand, -1 = right hand
+			local f = relFrac
+			local dipStart = isL and 0.20 or 0.34
+			local dipPeak  = isL and 0.43 or 0.56
+			local dipEnd   = isL and 0.68 or 0.80
+			local dip = bell(f, dipStart, dipPeak, dipEnd)
+			local seatBump = bell(f, dipPeak + 0.04, dipPeak + 0.10, dipPeak + 0.18)
+
+			if self.IsRevolverDual then
+				-- Revolvers: swing-out & tip up to dump brass -> staggered speedloader dip -> crisp wrist-flick cylinder snap!
+				local dump = bell(f, 0.0, 0.15, 0.30)
+				local shake = math.sin(f * 34 * math.pi) * dump * 5.0
+				local flick = bell(f, 0.76, 0.85, 0.98)
+				local dFwd   = -1.8 * dip - 1.2 * flick + 0.8 * dump
+				local dSide  = 1.2 * dip + 1.4 * dump - 1.6 * flick
+				local dUp    = 1.2 * dump - 10.2 * dip + 1.4 * seatBump + 0.8 * flick
+				local dPitch = 38.0 * dump - 44.0 * dip + 14.0 * seatBump + 14.0 * flick + shake
+				local dYaw   = -18.0 * s * dump - 12.0 * s * dip + 20.0 * s * flick
+				local dRoll  = 48.0 * s * dump + 22.0 * s * dip - 42.0 * s * flick
+				return dFwd, dSide, dUp, dPitch, dYaw, dRoll
+			else
+				-- Semi-auto pistols: tilt inward & eject spent mags -> staggered mag-swap dip -> twin slide-release snap!
+				local eject = bell(f, 0.0, 0.14, 0.28)
+				local ejectJolt = bell(f, 0.10, 0.16, 0.22)
+				local rack = bell(f, 0.74, 0.84, 0.98)
+				local dFwd   = -2.2 * dip - 1.7 * rack + 0.7 * eject
+				local dSide  = 1.0 * dip - 1.2 * eject - 0.8 * rack
+				local dUp    = 0.8 * eject - 11.2 * dip + 1.8 * seatBump + 0.9 * rack
+				local dPitch = 24.0 * eject + 8.0 * ejectJolt - 30.0 * dip + 15.0 * seatBump + 14.0 * rack
+				local dYaw   = -16.0 * s * eject - 10.0 * s * dip - 8.0 * s * rack
+				local dRoll  = 34.0 * s * eject + 18.0 * s * dip + 18.0 * s * rack
+				return dFwd, dSide, dUp, dPitch, dYaw, dRoll
+			end
+		end
+
+		local rFwd, rSide, rUp, rPitch, rYaw, rRoll = getReloadPose("right")
+		local lFwd, lSide, lUp, lPitch, lYaw, lRoll = getReloadPose("left")
 
 		-- Right held weapon model (facing straight FORWARD +X; converges & tilts subtly inward in Dual ADS)
 		if IsValid(self.DualR) then
-			local rPos = eyePos + eyeAng:Forward() * (fwdOff - rKick * 2.1 * kScale) + eyeAng:Right() * sideOff + eyeAng:Up() * (upOff + rKick * 0.38 * kScale)
+			local rPos = eyePos + eyeAng:Forward() * (fwdOff + rFwd - rKick * 2.1 * kScale) + eyeAng:Right() * (sideOff + rSide) + eyeAng:Up() * (upOff + rUp + rKick * 0.38 * kScale)
 			local rAng = Angle(eyeAng.p, eyeAng.y, eyeAng.r)
-			rAng:RotateAroundAxis(rAng:Up(), yawIn)
-			rAng:RotateAroundAxis(rAng:Forward(), -rollIn + rKick * 2.2 * kScale)
-			rAng:RotateAroundAxis(rAng:Right(), rKick * 8.2 * kScale)
+			rAng:RotateAroundAxis(rAng:Up(), yawIn + rYaw)
+			rAng:RotateAroundAxis(rAng:Forward(), -rollIn + rRoll + rKick * 2.2 * kScale)
+			rAng:RotateAroundAxis(rAng:Right(), rPitch + rKick * 8.2 * kScale)
 			self.DualR:SetRenderOrigin(rPos)
 			self.DualR:SetRenderAngles(rAng)
 			self.DualR:SetupBones()
@@ -347,11 +437,11 @@ if CLIENT then
 
 		-- Left held weapon model (horizontally mirrored across player's vertical plane so BOTH hands grip & face straight FORWARD +X!)
 		if IsValid(self.DualL) then
-			local lPos = eyePos + eyeAng:Forward() * (fwdOff - lKick * 2.1 * kScale) - eyeAng:Right() * sideOff + eyeAng:Up() * (upOff + lKick * 0.38 * kScale)
+			local lPos = eyePos + eyeAng:Forward() * (fwdOff + lFwd - lKick * 2.1 * kScale) - eyeAng:Right() * (sideOff + lSide) + eyeAng:Up() * (upOff + lUp + lKick * 0.38 * kScale)
 			local lAng = Angle(eyeAng.p, eyeAng.y, eyeAng.r)
-			lAng:RotateAroundAxis(lAng:Up(), -yawIn)
-			lAng:RotateAroundAxis(lAng:Forward(), rollIn - lKick * 2.2 * kScale)
-			lAng:RotateAroundAxis(lAng:Right(), lKick * 8.2 * kScale)
+			lAng:RotateAroundAxis(lAng:Up(), -yawIn + lYaw)
+			lAng:RotateAroundAxis(lAng:Forward(), rollIn + lRoll - lKick * 2.2 * kScale)
+			lAng:RotateAroundAxis(lAng:Right(), lPitch + lKick * 8.2 * kScale)
 			self.DualL:SetRenderOrigin(lPos)
 			self.DualL:SetRenderAngles(lAng)
 			self.DualL:EnableMatrix("RenderMultiply", MIRROR_MAT)
