@@ -19,8 +19,8 @@ SWEP.Primary.DefaultClip = 20
 SWEP.Primary.Automatic = false
 SWEP.Primary.Ammo = "thing_sniper_match"
 
-SWEP.ViewModel = Model("models/the_thing/v_thing_sniper_v2.mdl")
-SWEP.WorldModel = Model("models/the_thing/w_thing_sniper_v2.mdl")
+SWEP.ViewModel = Model("models/the_thing/v_thing_sniper_v3.mdl")
+SWEP.WorldModel = Model("models/the_thing/w_thing_sniper_v3.mdl")
 SWEP.UseHands = false
 
 SWEP.IsThingMultiAmmo = true
@@ -132,10 +132,11 @@ function SWEP:FireModeBullet(owner, src, dir, isNPC)
 		end,
 	})
 	self:EmitSound("weapons/357/357_fire2.wav", 98, math.random(68, 76), 1.0)
+	self:SetLastShotTime(CurTime())
 	if owner:IsPlayer() then
-		self:SendWeaponAnim(ACT_VM_PRIMARYATTACK)
+		if not scoped then self:SendWeaponAnim(ACT_VM_PRIMARYATTACK) end
 		owner:SetAnimation(PLAYER_ATTACK1)
-		owner:ViewPunch(Angle(-4.2 * spec.recoil, math.Rand(-0.8, 0.8) * spec.recoil, 0))
+		owner:ViewPunch(Angle((scoped and -2.2 or -3.8) * spec.recoil, math.Rand(-0.45, 0.45) * spec.recoil, 0))
 	end
 end
 

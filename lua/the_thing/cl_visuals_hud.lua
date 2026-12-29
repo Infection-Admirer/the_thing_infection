@@ -2356,6 +2356,9 @@ net.Receive("TheThing_TrueFormFX", function()
 	end
 end)
 
+local WasSpaceDownOnPrompt = false
+local SpacePromptReadyAt = 0
+
 net.Receive("TheThing_DeathPrompt", function()
 	local active = net.ReadBool()
 	local mode = net.ReadString()
@@ -2363,6 +2366,8 @@ net.Receive("TheThing_DeathPrompt", function()
 	DeathPrompt.active = active
 	DeathPrompt.mode = mode
 	DeathPrompt.endTime = CurTime() + rem
+	SpacePromptReadyAt = CurTime() + 0.35
+	WasSpaceDownOnPrompt = input.IsKeyDown(KEY_SPACE)
 end)
 
 net.Receive("TheThing_HandsSeveredFX", function()
@@ -2379,13 +2384,29 @@ hook.Add("PreDrawViewModel", "TheThing_HideHandsWhenSevered", function()
 	end
 end)
 
--- Press SPACE during Death Prompt to choose "Die Now" immediately!
-hook.Add("PlayerButtonDown", "TheThing_DeathPromptDieNowKey", function(ply, btn)
-	if not IsFirstTimePredicted() then return end
-	if DeathPrompt.active and btn == KEY_SPACE then
+-- Press SPACE during Death Prompt to choose "Die Now" immediately (uses input.IsKeyDown edge-trigger in Think so it ALWAYS works while dead!)
+hook.Add("Think", "TheThing_DeathPromptSpaceKey", function()
+	if not DeathPrompt.active then
+		WasSpaceDownOnPrompt = false
+		return
+	end
+	if CurTime() >= DeathPrompt.endTime then
+		DeathPrompt.active = false
+		return
+	end
+	if CurTime() < SpacePromptReadyAt then
+		WasSpaceDownOnPrompt = input.IsKeyDown(KEY_SPACE)
+		return
+	end
+	local down = input.IsKeyDown(KEY_SPACE)
+	if down and not WasSpaceDownOnPrompt then
+		WasSpaceDownOnPrompt = true
+		DeathPrompt.active = false
 		net.Start("TheThing_DeathPromptChoice")
 			net.WriteString("die_now")
 		net.SendToServer()
+	elseif not down then
+		WasSpaceDownOnPrompt = false
 	end
 end)
 

@@ -49,6 +49,7 @@ function SWEP:SetupDataTables()
 	self:NetworkVar("Float", 0, "ReloadEnd")
 	self:NetworkVar("Float", 1, "SwitchStart")
 	self:NetworkVar("Float", 2, "SwitchEnd")
+	self:NetworkVar("Float", 3, "LastShotTime")
 	self:NetworkVar("Int", 0, "AmmoMode")
 	self:NetworkVar("Int", 1, "PendingAmmoMode")
 	self:NetworkVar("String", 0, "ActiveAmmoName")
@@ -134,10 +135,11 @@ function SWEP:FireModeBullet(owner, src, dir, isNPC)
 	}
 	owner:FireBullets(bullet)
 	self:EmitSound("weapons/pistol/pistol_fire2.wav", 86, math.random(96, 106), 0.92)
+	self:SetLastShotTime(CurTime())
 	if owner:IsPlayer() then
-		self:SendWeaponAnim(ACT_VM_PRIMARYATTACK)
+		if not ads then self:SendWeaponAnim(ACT_VM_PRIMARYATTACK) end
 		owner:SetAnimation(PLAYER_ATTACK1)
-		owner:ViewPunch(Angle((ads and -1.1 or -1.8) * spec.recoil, math.Rand(-0.5, 0.5) * spec.recoil, 0))
+		owner:ViewPunch(Angle((ads and -0.65 or -1.45) * spec.recoil, math.Rand(-0.35, 0.35) * spec.recoil, 0))
 	end
 end
 
@@ -247,6 +249,15 @@ if CLIENT then
 			a:RotateAroundAxis(a:Up(), rAng.y * b)
 			a:RotateAroundAxis(a:Forward(), rAng.z * b)
 			p = p + a:Right() * (off.x * b) + a:Forward() * (off.y * b) + a:Up() * (off.z * b)
+		end
+		-- Smooth damped-spring recoil (zero snap, tight in ADS!)
+		local age = CurTime() - self:GetLastShotTime()
+		if age >= 0 and age < 0.28 then
+			local rise = math.min(age / 0.028, 1)
+			local damp = rise * math.exp(-age * 15)
+			local scale = Lerp(b, 1.0, 0.45)
+			p = p + a:Forward() * (-1.45 * damp * scale) + a:Up() * (0.28 * damp * scale)
+			a:RotateAroundAxis(a:Right(), 2.2 * damp * scale)
 		end
 		return p, a
 	end

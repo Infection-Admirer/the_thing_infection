@@ -3,7 +3,7 @@ AddCSLuaFile()
 SWEP.Base = "weapon_thing_dual_pistols"
 SWEP.PrintName = "Dual .357 Revolvers"
 SWEP.Author = "Outpost 31"
-SWEP.Instructions = "LMB: Fire LEFT Revolver | RMB: Fire RIGHT Revolver | NO ADS / Reduced Accuracy | B / E+R: Ammo | R: Reload"
+SWEP.Instructions = "LMB: Fire LEFT Revolver | RMB: Fire RIGHT Revolver | MMB: Dual ADS | B / E+R: Ammo | R: Reload"
 SWEP.Category = "The Thing"
 SWEP.Spawnable = true
 SWEP.AdminOnly = false
@@ -29,6 +29,7 @@ SWEP.WorldModel = Model("models/weapons/w_357.mdl")
 SWEP.UseHands = false
 
 SWEP.IsThingMultiAmmo = true
+SWEP.IsThingDualWield = true
 SWEP.IsRevolverDual = true
 SWEP.DualViewModel = "models/weapons/v_357.mdl"
 SWEP.FlipWorldModel180 = false

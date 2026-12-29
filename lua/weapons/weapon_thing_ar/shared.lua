@@ -19,8 +19,8 @@ SWEP.Primary.DefaultClip = 90
 SWEP.Primary.Automatic = true
 SWEP.Primary.Ammo = "thing_556_fmj"
 
-SWEP.ViewModel = Model("models/the_thing/v_thing_ar_v2.mdl")
-SWEP.WorldModel = Model("models/the_thing/w_thing_ar_v2.mdl")
+SWEP.ViewModel = Model("models/the_thing/v_thing_ar_v3.mdl")
+SWEP.WorldModel = Model("models/the_thing/w_thing_ar_v3.mdl")
 SWEP.UseHands = false
 
 SWEP.IronSightsPos = Vector(-5.60, 2.2, 2.38)
@@ -88,10 +88,11 @@ function SWEP:FireModeBullet(owner, src, dir, isNPC)
 		end,
 	})
 	self:EmitSound("weapons/ar2/fire1.wav", 90, math.random(106, 118), 0.92)
+	self:SetLastShotTime(CurTime())
 	if owner:IsPlayer() then
-		self:SendWeaponAnim(ACT_VM_PRIMARYATTACK)
+		if not ads then self:SendWeaponAnim(ACT_VM_PRIMARYATTACK) end
 		owner:SetAnimation(PLAYER_ATTACK1)
-		owner:ViewPunch(Angle((ads and -1.0 or -1.65) * spec.recoil, math.Rand(-0.6, 0.6) * spec.recoil, 0))
+		owner:ViewPunch(Angle((ads and -0.55 or -1.25) * spec.recoil, math.Rand(-0.35, 0.35) * spec.recoil, 0))
 	end
 end
 

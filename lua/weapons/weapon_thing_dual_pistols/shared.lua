@@ -2,7 +2,7 @@ AddCSLuaFile()
 
 SWEP.PrintName = "Dual 9mm Semi-Auto Pistols"
 SWEP.Author = "Outpost 31"
-SWEP.Instructions = "LMB: Fire LEFT Pistol | RMB: Fire RIGHT Pistol | NO ADS / Reduced Accuracy | B / E+R: Ammo | R: Reload"
+SWEP.Instructions = "LMB: Fire LEFT Pistol | RMB: Fire RIGHT Pistol | MMB: Dual ADS | B / E+R: Ammo | R: Reload"
 SWEP.Category = "The Thing"
 SWEP.Spawnable = true
 SWEP.AdminOnly = false
@@ -28,6 +28,7 @@ SWEP.WorldModel = Model("models/weapons/w_pistol.mdl")
 SWEP.UseHands = false
 
 SWEP.IsThingMultiAmmo = true
+SWEP.IsThingDualWield = true
 SWEP.DualViewModel = "models/weapons/v_pistol.mdl"
 SWEP.FlipWorldModel180 = true
 SWEP.DualSideOffset = 1.4
@@ -52,6 +53,7 @@ SWEP.AmmoModes = {
 
 function SWEP:SetupDataTables()
 	self:NetworkVar("Bool", 0, "Reloading")
+	self:NetworkVar("Bool", 1, "DualADS")
 	self:NetworkVar("Float", 0, "ReloadEnd")
 	self:NetworkVar("Float", 1, "SwitchStart")
 	self:NetworkVar("Float", 2, "SwitchEnd")
@@ -80,6 +82,7 @@ end
 function SWEP:Deploy()
 	self:SetHoldType("duel")
 	self:SetReloading(false)
+	self:SetDualADS(false)
 	self:SetSwitchEnd(0)
 	self:SetPendingAmmoMode(0)
 	self:SetNextPrimaryFire(CurTime() + 0.45)
@@ -89,7 +92,9 @@ end
 
 function SWEP:Holster()
 	self:SetReloading(false)
+	self:SetDualADS(false)
 	self:SetSwitchEnd(0)
+	self.DualADSBlend = 0
 	return true
 end
 
@@ -138,8 +143,13 @@ function SWEP:FireDualGun(side) -- side: "left" or "right"
 	end
 
 	local modeId = spec.id
-	local src = owner:GetShootPos() + owner:GetRight() * (isLeft and -8 or 8) - owner:GetUp() * 3
-	local spread = self.SpreadBase * (spec.recoil or 1.0)
+	local inDualADS = self:GetDualADS()
+	local sideDist = inDualADS and 3.0 or 5.2
+	local src = owner:GetShootPos() + owner:GetRight() * (isLeft and -sideDist or sideDist) - owner:GetUp() * (inDualADS and 1.4 or 2.4)
+	local eyeTr = owner:GetEyeTrace()
+	local aimDir = (eyeTr.HitPos - src)
+	if aimDir:LengthSqr() > 4 then aimDir:Normalize() else aimDir = owner:GetAimVector() end
+	local spread = self.SpreadBase * (inDualADS and 0.68 or 1.0) * (spec.recoil or 1.0)
 	local isInc = (self.IsRevolverDual and modeId == 3) or (not self.IsRevolverDual and modeId == 4)
 	local isAP  = (self.IsRevolverDual and modeId == 4) or (not self.IsRevolverDual and modeId == 3)
 	local pellets = (self.IsRevolverDual and modeId == 5) and 6 or 1
@@ -147,16 +157,22 @@ function SWEP:FireDualGun(side) -- side: "left" or "right"
 	owner:FireBullets({
 		Num = pellets,
 		Src = src,
-		Dir = owner:GetAimVector(),
+		Dir = aimDir,
 		Spread = Vector(spread, spread, 0),
 		Distance = spec.maxRange,
-		Tracer = 1,
-		TracerName = isInc and "AirboatGunTracer" or (isAP and "Tracer" or nil),
+		Tracer = 0, -- Draw custom tracer from exact left/right barrel pos below!
 		Force = self.IsRevolverDual and 13 or 8,
 		Damage = spec.dmg,
 		Attacker = owner,
 		Inflictor = self,
 		Callback = function(atk, tr, dmginfo)
+			if tr.HitPos then
+				local ed = EffectData()
+				ed:SetStart(src + aimDir * 14)
+				ed:SetOrigin(tr.HitPos)
+				ed:SetScale(5000)
+				util.Effect(isInc and "AirboatGunTracer" or "Tracer", ed)
+			end
 			if not SERVER or not tr.Hit or not IsValid(tr.Entity) then return end
 			local ent = tr.Entity
 			if modeId == 2 and (ent:GetClass() == "npc_combine_s" or (THE_THING.HasHazmat and THE_THING.HasHazmat(ent))) then
@@ -171,7 +187,20 @@ function SWEP:FireDualGun(side) -- side: "left" or "right"
 	})
 	self:EmitSound(self.FireSound, 88, math.random(self.FirePitch - 5, self.FirePitch + 5), 0.94)
 	owner:SetAnimation(PLAYER_ATTACK1)
-	owner:ViewPunch(Angle(-self.DualRecoil * spec.recoil, (isLeft and -1 or 1) * math.Rand(0.8, 1.8) * spec.recoil, 0))
+	local vpScale = inDualADS and 0.55 or 1.0
+	owner:ViewPunch(Angle(-self.DualRecoil * 0.68 * vpScale * spec.recoil, (isLeft and -1 or 1) * math.Rand(0.35, 0.85) * vpScale * spec.recoil, 0))
+end
+
+if SERVER then
+	hook.Add("PlayerButtonDown", "TheThing_DualWieldADSKey", function(ply, btn)
+		if btn ~= MOUSE_MIDDLE or not IsValid(ply) or not ply:Alive() then return end
+		local wep = ply:GetActiveWeapon()
+		if IsValid(wep) and wep.IsThingDualWield and wep.GetDualADS and wep.SetDualADS then
+			if not wep:GetReloading() and not wep:IsSwitchingAmmo() then
+				wep:SetDualADS(not wep:GetDualADS())
+			end
+		end
+	end)
 end
 
 function SWEP:PrimaryAttack()   self:FireDualGun("left")  end
@@ -276,17 +305,28 @@ if CLIENT then
 		end
 
 		local eyePos, eyeAng = ply:EyePos(), ply:EyeAngles()
-		local lAge, rAge = CurTime() - self:GetLeftKickTime(), CurTime() - self:GetRightKickTime()
-		local lKick = (lAge >= 0 and lAge < 0.16) and math.sin((1 - lAge / 0.16) * math.pi * 0.5) or 0
-		local rKick = (rAge >= 0 and rAge < 0.16) and math.sin((1 - rAge / 0.16) * math.pi * 0.5) or 0
-		local sideOff = self.DualSideOffset or 1.4
-		local fwdOff = self.DualFwdOffset or -1.5
-		local upOff = self.DualUpOffset or -0.5
+		self.DualADSBlend = Lerp(math.Clamp(FrameTime() * 11, 0, 1), self.DualADSBlend or 0, self:GetDualADS() and 1 or 0)
+		local ab = self.DualADSBlend
+		self.BobScale = Lerp(ab, 1.0, 0.14)
+		self.SwayScale = Lerp(ab, 1.0, 0.18)
+
+		-- Smooth damped-spring recoil curves (0 on frame 0 -> fast smooth peak -> graceful settle, ZERO snap!)
+		local function kickCurve(t)
+			if t < 0 or t >= 0.30 then return 0 end
+			return math.min(t / 0.032, 1) * math.exp(-t * 12.5)
+		end
+		local lKick = kickCurve(CurTime() - self:GetLeftKickTime())
+		local rKick = kickCurve(CurTime() - self:GetRightKickTime())
+		local kScale = Lerp(ab, 1.0, 0.62)
+
+		local sideOff = Lerp(ab, self.DualSideOffset or 1.4, (self.DualSideOffset or 1.4) - 0.85)
+		local fwdOff = Lerp(ab, self.DualFwdOffset or -1.5, (self.DualFwdOffset or -1.5) + 1.4)
+		local upOff = Lerp(ab, self.DualUpOffset or -0.5, (self.DualUpOffset or -0.5) + 1.15)
 
 		-- Right held weapon model (facing straight FORWARD +X)
 		if IsValid(self.DualR) then
-			local rPos = eyePos + eyeAng:Forward() * (fwdOff - rKick * 2.2) + eyeAng:Right() * sideOff + eyeAng:Up() * (upOff + rKick * 0.6)
-			local rAng = Angle(eyeAng.p - rKick * 11, eyeAng.y, eyeAng.r)
+			local rPos = eyePos + eyeAng:Forward() * (fwdOff - rKick * 2.1 * kScale) + eyeAng:Right() * sideOff + eyeAng:Up() * (upOff + rKick * 0.42 * kScale)
+			local rAng = Angle(eyeAng.p - rKick * 8.5 * kScale, eyeAng.y, eyeAng.r + rKick * 2.5 * kScale)
 			self.DualR:SetRenderOrigin(rPos)
 			self.DualR:SetRenderAngles(rAng)
 			self.DualR:SetupBones()
@@ -295,8 +335,8 @@ if CLIENT then
 
 		-- Left held weapon model (horizontally mirrored across player's vertical plane so BOTH hands grip & face straight FORWARD +X!)
 		if IsValid(self.DualL) then
-			local lPos = eyePos + eyeAng:Forward() * (fwdOff - lKick * 2.2) - eyeAng:Right() * sideOff + eyeAng:Up() * (upOff + lKick * 0.6)
-			local lAng = Angle(eyeAng.p - lKick * 11, eyeAng.y, eyeAng.r)
+			local lPos = eyePos + eyeAng:Forward() * (fwdOff - lKick * 2.1 * kScale) - eyeAng:Right() * sideOff + eyeAng:Up() * (upOff + lKick * 0.42 * kScale)
+			local lAng = Angle(eyeAng.p - lKick * 8.5 * kScale, eyeAng.y, eyeAng.r - lKick * 2.5 * kScale)
 			self.DualL:SetRenderOrigin(lPos)
 			self.DualL:SetRenderAngles(lAng)
 			self.DualL:EnableMatrix("RenderMultiply", MIRROR_MAT)
@@ -306,6 +346,10 @@ if CLIENT then
 			render.CullMode(MATERIAL_CULLMODE_CCW)
 			self.DualL:DisableMatrix("RenderMultiply")
 		end
+	end
+
+	function SWEP:TranslateFOV(fov)
+		return Lerp(self.DualADSBlend or 0, fov, 74)
 	end
 
 	function SWEP:DrawWorldModel()
@@ -351,7 +395,7 @@ if CLIENT then
 		if THE_THING.ClientCVars and THE_THING.ClientCVars.HideOverlays and THE_THING.ClientCVars.HideOverlays:GetBool() then return end
 		local spec = self:IsSwitchingAmmo() and self:GetAmmoSpec(self:GetPendingAmmoMode()) or self:GetActiveAmmoSpec()
 		local txt = string.format("%s • %s  |  L: %d  •  R: %d", self.WeaponLabel, string.upper(spec.name), self:Clip1(), self:Clip2())
-		local txt2 = "[LMB] Left  |  [RMB] Right  |  [B / E+R] Ammo  |  NO ADS"
+		local txt2 = "[LMB] Left  |  [RMB] Right  |  [MMB] Dual ADS  |  [B / E+R] Ammo"
 		surface.SetFont("DermaDefaultBold")
 		local tw = math.max(surface.GetTextSize(txt), surface.GetTextSize(txt2)) + 24
 		local bx, by = ScrW() - tw - 28, ScrH() - 168

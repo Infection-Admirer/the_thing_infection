@@ -19,8 +19,8 @@ SWEP.Primary.DefaultClip = 150
 SWEP.Primary.Automatic = true
 SWEP.Primary.Ammo = "thing_762_ball"
 
-SWEP.ViewModel = Model("models/the_thing/v_thing_lmg_v2.mdl")
-SWEP.WorldModel = Model("models/the_thing/w_thing_lmg_v2.mdl")
+SWEP.ViewModel = Model("models/the_thing/v_thing_lmg_v3.mdl")
+SWEP.WorldModel = Model("models/the_thing/w_thing_lmg_v3.mdl")
 SWEP.UseHands = false
 SWEP.MoveSpeedMult = 0.82
 SWEP.IsThingHeavyWeapon = true
@@ -109,10 +109,11 @@ function SWEP:FireModeBullet(owner, src, dir, isNPC)
 		end,
 	})
 	self:EmitSound("weapons/ar2/fire1.wav", 94, math.random(76, 86), 0.96)
+	self:SetLastShotTime(CurTime())
 	if owner:IsPlayer() then
-		self:SendWeaponAnim(ACT_VM_PRIMARYATTACK)
+		if not ads then self:SendWeaponAnim(ACT_VM_PRIMARYATTACK) end
 		owner:SetAnimation(PLAYER_ATTACK1)
-		owner:ViewPunch(Angle((ads and -1.25 or -2.1) * spec.recoil, math.Rand(-0.9, 0.9) * spec.recoil, 0))
+		owner:ViewPunch(Angle((ads and -0.75 or -1.65) * spec.recoil, math.Rand(-0.55, 0.55) * spec.recoil, 0))
 	end
 end
 

@@ -369,6 +369,7 @@ hook.Add("PlayerDeath", "TheThing_RevivalAndThingCorpseDeath", function(victim, 
 				ang = deathAng,
 				savedWeapons = savedWeps,
 				endTime = CurTime() + 10.0,
+				canSkipAfter = CurTime() + 0.35,
 			}
 			SendDeathPrompt(victim, true, "thing_corpse", 10.0)
 		elseif IsValid(rag) and THE_THING.DormantCorpses then
@@ -396,16 +397,36 @@ hook.Add("PlayerDeath", "TheThing_RevivalAndThingCorpseDeath", function(victim, 
 			ang = deathAng,
 			savedWeapons = savedWeps,
 			endTime = CurTime() + win,
+			canSkipAfter = CurTime() + 0.35,
 		}
 		SendDeathPrompt(victim, true, "revivable", win)
 	end
 end)
 
--- Hold respawn while the Death Prompt timer is active unless player clicks/presses "Die Now"!
+-- Hold respawn while the Death Prompt timer is active unless player presses SPACE (Die Now) or timer finishes!
 hook.Add("PlayerDeathThink", "TheThing_HoldDeathPromptRespawn", function(ply)
 	local st = THE_THING.PlayerDeathStates[ply]
 	if not st then return end
 	if CurTime() < (st.endTime or 0) then
+		-- Reliable server-side SPACE (IN_JUMP) "Die Now" check (works even if client button hook doesn't fire while dead!)
+		if CurTime() >= (st.canSkipAfter or 0) and (ply:KeyPressed(IN_JUMP) or ply:KeyDown(IN_JUMP)) then
+			if st.mode == "thing_corpse" and IsValid(st.rag) and not st.rag:IsOnFire() and THE_THING.DormantCorpses then
+				THE_THING.DormantCorpses[st.rag] = {
+					class = "npc_thing_assimilator",
+					model = st.rag:GetModel(),
+					skin = 0,
+					biomass = 0,
+					reviveAt = CurTime() + 10.0,
+					burned = false,
+					warned = false,
+					reviveFXSent = false,
+				}
+			end
+			THE_THING.PlayerDeathStates[ply] = nil
+			SendDeathPrompt(ply, false, "", 0)
+			ply:Spawn()
+			return true
+		end
 		return false -- Block default click-to-respawn until player explicitly chooses Die Now or timer finishes!
 	end
 	if st.mode == "thing_corpse" then
