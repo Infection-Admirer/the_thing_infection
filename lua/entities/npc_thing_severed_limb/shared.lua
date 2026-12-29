@@ -116,7 +116,47 @@ function ENT:TrySpecialAttack(target)
 			target:TakeDamageInfo(dmg)
 			THE_THING.SpawnBloodBurst(hitPos, 3, 0.7)
 			if THE_THING.ApplyInfectionFluidSlow then
-				THE_THING.ApplyInfectionFluidSlow(target, 2.0)
+				THE_THING.ApplyInfectionFluidSlow(target, 2.5)
+			end
+			-- Signature Special: Ankle-Cripple Cling (clings to victim's shin for 2.5s slowing -45% and biting!)
+			if not self.IsClinging and not (target:IsPlayer() and not target:Alive()) then
+				self.IsClinging = true
+				local origWalk = target:IsPlayer() and target:GetWalkSpeed() or nil
+				local origRun = target:IsPlayer() and target:GetRunSpeed() or nil
+				if target:IsPlayer() then
+					target:SetWalkSpeed(math.max(55, math.Round(origWalk * 0.55)))
+					target:SetRunSpeed(math.max(85, math.Round(origRun * 0.55)))
+				end
+				local cName = "TheThing_LimbCling_" .. self:EntIndex()
+				local ticks = 0
+				timer.Create(cName, 0.5, 5, function()
+					ticks = ticks + 1
+					if not IsValid(self) or self.HasDied or self:Health() <= 0 or not IsValid(target)
+						or (target:IsPlayer() and not target:Alive()) or (not target:IsPlayer() and target:Health() <= 0) then
+						timer.Remove(cName)
+						if IsValid(target) and target:IsPlayer() and origWalk then
+							target:SetWalkSpeed(origWalk)
+							target:SetRunSpeed(origRun)
+						end
+						if IsValid(self) then self.IsClinging = false end
+						return
+					end
+					self:SetPos(target:GetPos() + target:GetRight() * 12 + Vector(0, 0, 8))
+					local bd = DamageInfo()
+					bd:SetDamage(4)
+					bd:SetDamageType(DMG_SLASH)
+					bd:SetAttacker(self)
+					bd:SetInflictor(self)
+					bd:SetDamagePosition(target:GetPos() + Vector(0, 0, 14))
+					target:TakeDamageInfo(bd)
+					if ticks >= 5 then
+						if target:IsPlayer() and origWalk then
+							target:SetWalkSpeed(origWalk)
+							target:SetRunSpeed(origRun)
+						end
+						self.IsClinging = false
+					end
+				end)
 			end
 			if target:IsPlayer() then
 				target:ViewPunch(Angle(math.Rand(-4, 4), math.Rand(-6, 6), 0))
@@ -134,6 +174,7 @@ end
 function ENT:OnRemove()
 	if SERVER then
 		timer.Remove("TheThing_LimbLeap_" .. self:EntIndex())
+		timer.Remove("TheThing_LimbCling_" .. self:EntIndex())
 	end
 	if self.BaseClass and self.BaseClass.OnRemove then
 		self.BaseClass.OnRemove(self)

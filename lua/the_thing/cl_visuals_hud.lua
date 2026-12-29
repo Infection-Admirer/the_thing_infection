@@ -2295,3 +2295,279 @@ hook.Add("HUDPaint", "TheThing_HUDAndAdminESP", function()
 		end
 	end
 end)
+
+-- =============================================================================
+-- v2.0 OVERHAUL: Procedural Animations, Merge/Split FX, True Form Halo & Boss Bar,
+-- Player Death Prompts & Hands-Severed Bleedout Vignette
+-- =============================================================================
+
+local TrueFormHUD = { active = false, ent = NULL, hp = 0, maxHP = 1, trailHP = 1, biomass = 0, phase = 1, telegraph = "", teleEnd = 0 }
+local ActiveMergeFX = {}
+local ActiveRoarFX = {}
+local DeathPrompt = { active = false, mode = "", endTime = 0 }
+local HandsSevered = { active = false, endTime = 0 }
+local TRUEFORM_HALO_MAT = Material("sprites/light_glow02_add")
+
+net.Receive("TheThing_TrueFormBossHUD", function()
+	local ent = net.ReadEntity()
+	local active = net.ReadBool()
+	local hp = net.ReadUInt(16)
+	local maxHP = math.max(1, net.ReadUInt(16))
+	local bio = net.ReadUInt(8)
+	local phase = net.ReadUInt(3)
+	local tele = net.ReadString()
+	local teleRem = net.ReadFloat()
+
+	TrueFormHUD.ent = ent
+	TrueFormHUD.active = active
+	TrueFormHUD.hp = hp
+	TrueFormHUD.maxHP = maxHP
+	if not active then
+		TrueFormHUD.trailHP = 0
+	elseif TrueFormHUD.trailHP < hp then
+		TrueFormHUD.trailHP = hp
+	end
+	TrueFormHUD.biomass = bio
+	TrueFormHUD.phase = phase
+	TrueFormHUD.telegraph = tele
+	TrueFormHUD.teleEnd = CurTime() + teleRem
+end)
+
+net.Receive("TheThing_MergeSplitFX", function()
+	local kind = net.ReadUInt(2)
+	local host = net.ReadEntity()
+	local partner = net.ReadEntity()
+	local dur = net.ReadFloat()
+	table.insert(ActiveMergeFX, {
+		kind = kind,
+		host = host,
+		partner = partner,
+		startT = CurTime(),
+		endT = CurTime() + dur,
+	})
+end)
+
+net.Receive("TheThing_TrueFormFX", function()
+	local kind = net.ReadUInt(2)
+	local pos = net.ReadVector()
+	local rad = net.ReadFloat()
+	if kind == 0 then
+		table.insert(ActiveRoarFX, { pos = pos, rad = rad, startT = CurTime(), endT = CurTime() + 1.15 })
+	end
+end)
+
+net.Receive("TheThing_DeathPrompt", function()
+	local active = net.ReadBool()
+	local mode = net.ReadString()
+	local rem = net.ReadFloat()
+	DeathPrompt.active = active
+	DeathPrompt.mode = mode
+	DeathPrompt.endTime = CurTime() + rem
+end)
+
+net.Receive("TheThing_HandsSeveredFX", function()
+	local active = net.ReadBool()
+	local rem = net.ReadFloat()
+	HandsSevered.active = active
+	HandsSevered.endTime = CurTime() + rem
+end)
+
+-- Hide viewmodel hands during the 4-second hands-severed bleedout!
+hook.Add("PreDrawViewModel", "TheThing_HideHandsWhenSevered", function()
+	if HandsSevered.active and CurTime() < HandsSevered.endTime then
+		return true
+	end
+end)
+
+-- Press SPACE during Death Prompt to choose "Die Now" immediately!
+hook.Add("PlayerButtonDown", "TheThing_DeathPromptDieNowKey", function(ply, btn)
+	if not IsFirstTimePredicted() then return end
+	if DeathPrompt.active and btn == KEY_SPACE then
+		net.Start("TheThing_DeathPromptChoice")
+			net.WriteString("die_now")
+		net.SendToServer()
+	end
+end)
+
+-- Drive procedural ValveBiped run/attack/merge/split animations + True Form crimson halo & tendrils!
+hook.Add("PostDrawOpaqueRenderables", "TheThing_NewVisualsAndAnims", function()
+	local now = CurTime()
+
+	-- 1. Procedural animations for transformed ValveBiped Things
+	if THE_THING.ApplyProceduralThingAnim then
+		for cls, _ in pairs(THE_THING.Config.ThingClasses or {}) do
+			for _, ent in ipairs(ents.FindByClass(cls)) do
+				if IsValid(ent) and ent:Health() > 0 and (not ent.GetIsTransformed or ent:GetIsTransformed()) then
+					local v = ent.GetThingVariant and ent:GetThingVariant() or ""
+					if v ~= "trueform" then
+						THE_THING.ApplyProceduralThingAnim(ent, v, now)
+					end
+				end
+			end
+		end
+	end
+
+	-- 2. True Form towering crimson halo backlight (matching reference artwork!) + 14 thick writhing tendrils
+	for _, tf in ipairs(ents.FindByClass("npc_thing_trueform")) do
+		if IsValid(tf) and tf:Health() > 0 then
+			local phase = tf.GetBossPhase and tf:GetBossPhase() or 1
+			local pulse = 1 + math.sin(now * (2.5 + phase)) * 0.08
+			local haloPos = tf:LocalToWorld(Vector(-48, 0, 445))
+			local frontGlowPos = tf:LocalToWorld(Vector(120, 0, 315))
+			local glowCol = (phase >= 3) and Color(255, 22, 18, 250) or Color(235, 20, 14, 235)
+
+			render.SetMaterial(TRUEFORM_HALO_MAT)
+			render.DrawSprite(haloPos, 680 * pulse, 520 * pulse, glowCol)
+			render.DrawSprite(haloPos + Vector(0, 0, -110), 480 * pulse, 380 * pulse, Color(180, 14, 14, 180))
+
+			local dl = DynamicLight(tf:EntIndex() + 4000)
+			if dl then
+				dl.pos = haloPos
+				dl.r = 255
+				dl.g = 22
+				dl.b = 18
+				dl.brightness = 3.4 + phase * 0.8
+				dl.Decay = 500
+				dl.Size = 1150 + phase * 220
+				dl.DieTime = now + 0.15
+			end
+			local dlFront = DynamicLight(tf:EntIndex() + 4001)
+			if dlFront then
+				dlFront.pos = frontGlowPos
+				dlFront.r = 255
+				dlFront.g = 48
+				dlFront.b = 32
+				dlFront.brightness = 2.0 + phase * 0.4
+				dlFront.Decay = 500
+				dlFront.Size = 680
+				dlFront.DieTime = now + 0.15
+			end
+
+			-- 12 thick wall-safe dark-crimson root & shoulder tendrils
+			local base = tf:GetPos()
+			local right = tf:GetRight()
+			local fwd = tf:GetForward()
+			local up = Vector(0, 0, 1)
+			for i = 1, 10 do
+				local ang = math.rad((i / 10) * 360 + math.sin(now * 0.8 + i) * 6)
+				local dir = Vector(math.cos(ang), math.sin(ang), 0.18):GetNormalized()
+				local origin = base + dir * 56 + Vector(0, 0, (i % 2 == 0) and 220 or 90)
+				DrawFleshTentacle(origin, dir, dir:Cross(up), up, 165 + (i % 3) * 35, 16, i * 1.9, now, base + Vector(0, 0, 180), tf)
+			end
+			for side = -1, 1, 2 do
+				local sh = tf:LocalToWorld(Vector(12, side * 86, 360))
+				local sd = (fwd * 0.6 + right * (side * 0.75) - up * 0.35):GetNormalized()
+				DrawFleshTentacle(sh, sd, fwd, up, 145, 12, side * 5.2, now, sh, tf)
+			end
+		end
+	end
+
+	-- 3. Merge/Split Tendril FX
+	for i = #ActiveMergeFX, 1, -1 do
+		local fx = ActiveMergeFX[i]
+		if now >= fx.endT or not IsValid(fx.host) then
+			table.remove(ActiveMergeFX, i)
+		else
+			local hPos = fx.host:WorldSpaceCenter()
+			if fx.kind == 0 and IsValid(fx.partner) then
+				local pPos = fx.partner:WorldSpaceCenter()
+				local dir = (pPos - hPos)
+				local len = dir:Length()
+				if len > 4 then
+					dir:Normalize()
+					for t = 1, 4 do
+						DrawFleshTentacle(hPos + VectorRand() * 10, dir, Vector(0, 0, 1), dir:Cross(Vector(0, 0, 1)), len, 7.5, t * 2.1, now, hPos, fx.host)
+					end
+				end
+			else
+				for t = 1, 5 do
+					local d = VectorRand():GetNormalized()
+					DrawFleshTentacle(hPos, d, Vector(0, 0, 1), d:Cross(Vector(0, 0, 1)), 85, 6.5, t * 3.1, now, hPos, fx.host)
+				end
+			end
+		end
+	end
+
+	-- 4. True Form Roar Shockwave Ring FX
+	for i = #ActiveRoarFX, 1, -1 do
+		local r = ActiveRoarFX[i]
+		if now >= r.endT then
+			table.remove(ActiveRoarFX, i)
+		else
+			local frac = math.Clamp((now - r.startT) / math.max(0.1, r.endT - r.startT), 0, 1)
+			local curR = r.rad * frac
+			local alpha = math.floor((1 - frac) * 190)
+			render.SetColorMaterial()
+			render.DrawSphere(r.pos, curR, 24, 16, Color(180, 18, 18, math.floor(alpha * 0.25)))
+		end
+	end
+end)
+
+-- Draw Top-Center True Form Boss Bar, Player Death Prompt, and Hands-Severed Vignette!
+hook.Add("HUDPaint", "TheThing_OverhaulHUD", function()
+	local w, h = ScrW(), ScrH()
+	local now = CurTime()
+
+	-- 1. True Form Custom Boss Bar
+	if TrueFormHUD.active and IsValid(TrueFormHUD.ent) and TrueFormHUD.hp > 0 then
+		TrueFormHUD.trailHP = Lerp(math.Clamp(FrameTime() * 2.8, 0, 1), TrueFormHUD.trailHP or TrueFormHUD.hp, TrueFormHUD.hp)
+		local bw, bh = math.min(680, w * 0.56), 24
+		local bx, by = (w - bw) * 0.5, 42
+		local hpFrac = math.Clamp(TrueFormHUD.hp / math.max(1, TrueFormHUD.maxHP), 0, 1)
+		local trFrac = math.Clamp(TrueFormHUD.trailHP / math.max(1, TrueFormHUD.maxHP), 0, 1)
+		local roman = ({ [1] = "PHASE I", [2] = "PHASE II — ENRAGED", [3] = "PHASE III — APOCALYPSE" })[TrueFormHUD.phase] or "PHASE I"
+
+		draw.RoundedBox(6, bx - 10, by - 28, bw + 20, bh + 44, Color(10, 6, 8, 225))
+		surface.SetDrawColor(165, 22, 24, 240)
+		surface.DrawOutlinedRect(bx - 10, by - 28, bw + 20, bh + 44, 2)
+
+		draw.SimpleTextOutlined("THE TRUE FORM", "DermaLarge", w * 0.5, by - 14, Color(255, 70, 65), TEXT_ALIGN_CENTER, TEXT_ALIGN_CENTER, 1, Color(0, 0, 0, 240))
+		draw.SimpleText(string.format("%s  •  BIOMASS: %d", roman, TrueFormHUD.biomass), "DermaDefaultBold", bx, by + bh + 6, Color(235, 195, 110), TEXT_ALIGN_LEFT, TEXT_ALIGN_CENTER)
+		draw.SimpleText(string.format("%d / %d HP", TrueFormHUD.hp, TrueFormHUD.maxHP), "DermaDefaultBold", bx + bw, by + bh + 6, Color(245, 225, 220), TEXT_ALIGN_RIGHT, TEXT_ALIGN_CENTER)
+
+		surface.SetDrawColor(36, 12, 14, 240)
+		surface.DrawRect(bx, by, bw, bh)
+		surface.SetDrawColor(235, 155, 55, 220)
+		surface.DrawRect(bx + 2, by + 2, (bw - 4) * trFrac, bh - 4)
+		surface.SetDrawColor(185, 18, 22, 255)
+		surface.DrawRect(bx + 2, by + 2, (bw - 4) * hpFrac, bh - 4)
+
+		-- Flashing Boss Bar Telegraph Warning!
+		if TrueFormHUD.telegraph ~= "" and now < TrueFormHUD.teleEnd then
+			local flash = (math.sin(now * 16) > 0) and Color(255, 235, 85) or Color(255, 65, 55)
+			draw.SimpleTextOutlined(TrueFormHUD.telegraph, "DermaLarge", w * 0.5, by + bh + 34, flash, TEXT_ALIGN_CENTER, TEXT_ALIGN_TOP, 2, Color(0, 0, 0, 255))
+		end
+	end
+
+	-- 2. Hands-Severed 4s Bleedout Vignette
+	if HandsSevered.active and now < HandsSevered.endTime then
+		local rem = math.max(0, HandsSevered.endTime - now)
+		local pulse = 90 + math.sin(now * 14) * 45
+		surface.SetDrawColor(165, 10, 14, math.floor(pulse))
+		surface.DrawRect(0, 0, w, 46)
+		surface.DrawRect(0, h - 46, w, 46)
+		surface.DrawRect(0, 0, 46, h)
+		surface.DrawRect(w - 46, 0, 46, h)
+		draw.SimpleTextOutlined(string.format("YOUR HANDS WERE SEVERED!  BLEEDING OUT: %.1fs", rem), "DermaLarge", w * 0.5, h * 0.35, Color(255, 80, 75), TEXT_ALIGN_CENTER, TEXT_ALIGN_CENTER, 2, Color(0, 0, 0, 255))
+	end
+
+	-- 3. Player Death Prompt (Die Now vs Wait for Revival / Revive as a Thing in 10s!)
+	if DeathPrompt.active and now < DeathPrompt.endTime then
+		local rem = math.max(0, DeathPrompt.endTime - now)
+		local boxW, boxH = 540, 112
+		local px, py = (w - boxW) * 0.5, h * 0.68
+		local isTC = (DeathPrompt.mode == "thing_corpse")
+		local accent = isTC and Color(220, 42, 42) or Color(95, 195, 255)
+		local title = isTC and "YOU BECAME A THING CORPSE" or "YOU ARE DOWN — WAITING FOR REVIVAL"
+		local sub = isTC
+			and string.format("Reviving as a Thing with your held weapons in %.1fs...", rem)
+			or  string.format("Hold for a Doctor or Defibrillator (%.1fs remaining)...", rem)
+
+		draw.RoundedBox(6, px, py, boxW, boxH, Color(10, 12, 16, 232))
+		surface.SetDrawColor(accent.r, accent.g, accent.b, 240)
+		surface.DrawOutlinedRect(px, py, boxW, boxH, 2)
+		draw.SimpleTextOutlined(title, "DermaLarge", w * 0.5, py + 24, accent, TEXT_ALIGN_CENTER, TEXT_ALIGN_CENTER, 1, Color(0, 0, 0, 240))
+		draw.SimpleText(sub, "DermaDefaultBold", w * 0.5, py + 56, Color(235, 235, 240), TEXT_ALIGN_CENTER, TEXT_ALIGN_CENTER)
+		draw.SimpleText("[SPACE] DIE NOW & RESPAWN", "DermaDefaultBold", w * 0.5, py + 86, Color(255, 210, 95), TEXT_ALIGN_CENTER, TEXT_ALIGN_CENTER)
+	end
+end)

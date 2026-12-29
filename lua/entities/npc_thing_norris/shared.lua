@@ -144,6 +144,26 @@ function ENT:TrySpecialAttack(target)
 			if target:IsPlayer() then
 				target:ViewPunch(Angle(math.Rand(-6, 6), math.Rand(-10, 10), math.Rand(-4, 4)))
 			end
+
+			-- Signature upgrade: Shadow Stalk Bleed-Pounce applies a 4s Bleed DoT (5 dmg/sec)!
+			if not (THE_THING.HasHazmat and THE_THING.HasHazmat(target)) then
+				local bName = "TheThing_NorrisBleed_" .. target:EntIndex()
+				local atk = self
+				timer.Create(bName, 1.0, 4, function()
+					if not IsValid(target) or (target:IsPlayer() and not target:Alive()) or (not target:IsPlayer() and target:Health() <= 0) then
+						timer.Remove(bName)
+						return
+					end
+					local bd = DamageInfo()
+					bd:SetDamage(5)
+					bd:SetDamageType(DMG_SLASH)
+					bd:SetAttacker(IsValid(atk) and atk or game.GetWorld())
+					bd:SetInflictor(IsValid(atk) and atk or game.GetWorld())
+					bd:SetDamagePosition(target:WorldSpaceCenter())
+					target:TakeDamageInfo(bd)
+					THE_THING.SpawnBloodBurst(target:WorldSpaceCenter(), 2, 0.55)
+				end)
+			end
 		end
 	end)
 end

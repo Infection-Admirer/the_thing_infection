@@ -537,8 +537,19 @@ function ENT:RunBehaviour()
 					elseif dist <= (self.MeleeRange or 64) then
 						self:PerformMeleeAttack(self.Enemy)
 					else
+						-- Signature Special: Skitter Ambush Burst (brief 1.5s speed surge + erratic dart closing on isolated victim)
+						local rushSpeed = self.RunSpeed or 365
+						if dist > 180 and dist < 560 and CurTime() >= (self.NextSkitterBurst or 0) then
+							self.NextSkitterBurst = CurTime() + 5.5
+							self.SkitterBurstEnd = CurTime() + 1.5
+							local sk = THE_THING.RandomFrom(THE_THING.Config.Sounds.SpiderSkitter)
+							if sk then self:EmitSound(sk, 88, math.random(128, 152), 0.9) end
+						end
+						if CurTime() < (self.SkitterBurstEnd or 0) then
+							rushSpeed = rushSpeed * 1.32
+						end
 						self:PlaySafeActivity({ ACT_RUN, ACT_WALK })
-						local status = self:ChaseStep(self.Enemy, self.RunSpeed or 365, math.min(210, self.MeleeRange or 64))
+						local status = self:ChaseStep(self.Enemy, rushSpeed, math.min(210, self.MeleeRange or 64))
 						if status == "reached" and IsValid(self.Enemy) then
 							if CurTime() >= (self.NextLatchTime or 0) and math.Rand(0, 1) < 0.70 then
 								self:LatchOntoHead(self.Enemy)

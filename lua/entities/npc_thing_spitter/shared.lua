@@ -103,8 +103,17 @@ function ENT:TrySpecialAttack(target)
 	self:SetNWFloat("TheThing_LastAttackTime", CurTime())
 
 	self:EmitSound("npc/barnacle/barnacle_gulp2.wav", 88, math.random(74, 88), 0.96)
+	self:SetNWInt("TheThing_AnimState", THE_THING.ANIM_SPECIAL or 2)
+	timer.Simple(0.85, function()
+		if IsValid(self) and self:GetNWInt("TheThing_AnimState", 0) == (THE_THING.ANIM_SPECIAL or 2) then
+			self:SetNWInt("TheThing_AnimState", 0)
+		end
+	end)
 	for _, yawOff in ipairs({ -9, 0, 9 }) do
-		self:FireAcidSpit(target, yawOff)
+		local spit = self:FireAcidSpit(target, yawOff)
+		if IsValid(spit) then
+			spit.LeaveAcidPool = true
+		end
 	end
 end
 

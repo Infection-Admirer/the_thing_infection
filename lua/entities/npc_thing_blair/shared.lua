@@ -488,6 +488,22 @@ function ENT:OnRemove()
 	end
 end
 
+function ENT:GrantConsumedBiomass(amount)
+	if not SERVER then return end
+	amount = math.max(1, amount or 1)
+	local newBio = self:GetBiomass() + amount
+	self:SetBiomass(newBio)
+	self:SetHealth(math.min(self:GetMaxHealth(), self:Health() + 180))
+	local req = THE_THING.CVars.TrueFormBiomass and THE_THING.CVars.TrueFormBiomass:GetInt() or 10
+	if newBio >= req and not self.IsEvolving and not self.SeekingTrueFormSpace then
+		self.SeekingTrueFormSpace = true
+		THE_THING.BroadcastRadio(string.format("[WARNING] Blair-Thing reached %d Biomass — seeking open space for TRUE FORM!", newBio), Color(255, 65, 50))
+		if THE_THING.HasTrueFormSpace(self:GetPos(), self) then
+			self:EvolveIntoTrueForm()
+		end
+	end
+end
+
 function ENT:PerformMeleeAttack(target)
 	if self.BaseClass and self.BaseClass.PerformMeleeAttack then
 		self.BaseClass.PerformMeleeAttack(self, target)

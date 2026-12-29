@@ -78,23 +78,70 @@ function ENT:ApplyServerMutationVisuals()
 	end
 end
 
--- Iconic Bennings-Thing Panic Shriek: layered alien howl that shakes vision & sends nearby human NPCs reeling!
+-- Iconic Bennings-Thing Crushing Cleave + Panic Shriek!
 function ENT:TrySpecialAttack(target)
 	if not SERVER or not IsValid(target) then return end
-	local dist = self:GetPos():Distance(target:GetPos())
+	local myPos = self:GetPos()
+	local dist = myPos:Distance(target:GetPos())
 	if dist > 540 then return end
 
-	self.NextSpitTime = CurTime() + (self.SpitCooldown or 6.5)
+	self.NextSpitTime = CurTime() + (self.SpitCooldown or 6.0)
 	self.loco:FaceTowards(target:GetPos())
+	self:SetNWFloat("TheThing_LastAttackTime", CurTime())
 
+	-- Close-range: Bennings Crushing Cleave (heavy right-arm arc, 2x door/barricade dmg, flings props & prey!)
+	if dist <= 165 then
+		local fwd = (target:GetPos() - myPos); fwd.z = 0
+		if fwd:LengthSqr() < 1 then fwd = self:GetForward() else fwd:Normalize() end
+		local roar = THE_THING.RandomFrom(THE_THING.Config.Sounds.Erupt)
+		if roar then self:EmitSound(roar, 96, math.random(70, 86), 1.0) end
+		self:EmitSound("physics/concrete/concrete_break2.wav", 92, 86, 0.9)
+		util.ScreenShake(myPos, 7.5, 6, 0.7, 480)
+		THE_THING.SpawnBloodBurst(myPos + fwd * 42 + Vector(0, 0, 38), 7, 1.15)
+
+		for _, ent in ipairs(ents.FindInSphere(myPos + fwd * 56, 130)) do
+			if IsValid(ent) and ent ~= self then
+				if ent:GetClass() == "ent_thing_barricade" and not ent.IsBroken then
+					ent:AddBreachWork(self, 3.0)
+				elseif THE_THING.IsBreakableDoor and THE_THING.IsBreakableDoor(ent) then
+					THE_THING.DamageAndBreakDoor(ent, self, 120, fwd)
+				elseif ent:GetClass() == "prop_physics" then
+					local phys = ent:GetPhysicsObject()
+					if IsValid(phys) then
+						phys:Wake()
+						phys:ApplyForceCenter((fwd * 620 + Vector(0, 0, 220)) * math.min(phys:GetMass(), 140))
+					end
+				elseif self:IsValidPrey(ent) then
+					local away = (ent:GetPos() - myPos); away.z = 0
+					if away:LengthSqr() < 1 then away = fwd else away:Normalize() end
+					local dmg = DamageInfo()
+					dmg:SetDamage(44)
+					dmg:SetDamageType(DMG_CLUB)
+					dmg:SetAttacker(self)
+					dmg:SetInflictor(self)
+					dmg:SetDamagePosition(ent:WorldSpaceCenter())
+					dmg:SetDamageForce(away * 34000 + Vector(0, 0, 11000))
+					ent:TakeDamageInfo(dmg)
+					if ent:IsPlayer() then
+						ent:SetVelocity(away * 380 + Vector(0, 0, 185))
+						ent:ViewPunch(Angle(10, math.Rand(-10, 10), math.Rand(-6, 6)))
+					elseif ent.loco then
+						ent.loco:SetVelocity(away * 320 + Vector(0, 0, 150))
+					end
+				end
+			end
+		end
+		return
+	end
+
+	-- Mid-range: Panic Shriek that disorients & panics nearby uninfected human NPCs
 	local snd1 = THE_THING.RandomFrom(THE_THING.Config.Sounds.Erupt)
 	local snd2 = THE_THING.RandomFrom(THE_THING.Config.Sounds.Shriek)
 	if snd1 then self:EmitSound(snd1, 98, math.random(74, 90), 1.0) end
 	if snd2 then self:EmitSound(snd2, 95, math.random(86, 102), 0.9) end
-	util.ScreenShake(self:GetPos(), 5.5, 6, 1.1, 560)
+	util.ScreenShake(myPos, 5.5, 6, 1.1, 560)
 
-	-- Disorient & panic nearby uninfected human NPCs and shove close players slightly
-	for _, ent in ipairs(ents.FindInSphere(self:GetPos(), 420)) do
+	for _, ent in ipairs(ents.FindInSphere(myPos, 420)) do
 		if IsValid(ent) and ent ~= self and self:IsValidPrey(ent) then
 			if ent:IsNPC() and ent.AddEntityRelationship then
 				local targetBe = IsValid(self.NPCTargetBullseye) and self.NPCTargetBullseye or self
@@ -108,7 +155,7 @@ function ENT:TrySpecialAttack(target)
 						ent:AddEntityRelationship(beNow, D_HT, 99)
 					end
 				end)
-			elseif ent:IsPlayer() and ent:GetPos():Distance(self:GetPos()) < 260 then
+			elseif ent:IsPlayer() and ent:GetPos():Distance(myPos) < 260 then
 				ent:ViewPunch(Angle(math.Rand(-6, 6), math.Rand(-9, 9), math.Rand(-4, 4)))
 			end
 		end

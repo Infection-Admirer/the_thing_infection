@@ -390,13 +390,13 @@ end
 local function GetRevolverAmmoMode(attacker, dmginfo)
 	if dmginfo and dmginfo.GetInflictor then
 		local inf = dmginfo:GetInflictor()
-		if IsValid(inf) and inf.IsThingRevolver and inf.GetAmmoMode then
+		if IsValid(inf) and (inf.IsThingRevolver or inf.IsRevolverDual) and inf.GetAmmoMode then
 			return inf:GetAmmoMode()
 		end
 	end
 	if IsValid(attacker) and attacker.GetActiveWeapon then
 		local wep = attacker:GetActiveWeapon()
-		if IsValid(wep) and wep.IsThingRevolver and wep.GetAmmoMode then
+		if IsValid(wep) and (wep.IsThingRevolver or wep.IsRevolverDual) and wep.GetAmmoMode then
 			return wep:GetAmmoMode()
 		end
 	end
@@ -669,7 +669,11 @@ hook.Add("EntityTakeDamage", "TheThing_CombatDamageRules", function(target, dmgi
 		dmginfo:ScaleDamage(1 - math.Clamp(target.ThingFireResistance, 0, 0.9))
 	end
 	if isBullet and (GetShotgunAmmoMode(attacker, dmginfo) == 3 or GetRevolverAmmoMode(attacker, dmginfo) == 3 or (IsValid(attacker) and attacker.ThingIncendiaryRounds)) then
-		if target:IsNPC() or target:IsPlayer() or THE_THING.IsThingMonster(target) then
+		if target:GetClass() == "npc_thing_trueform" then
+			target.TrueFormBurnUntil = math.max(target.TrueFormBurnUntil or 0, CurTime() + 4.5)
+			target.LastBurnTime = CurTime()
+			target.LastBurnAttacker = attacker
+		elseif target:IsNPC() or target:IsPlayer() or THE_THING.IsThingMonster(target) then
 			target:Ignite(GetShotgunAmmoMode(attacker, dmginfo) == 3 and 6 or 5)
 		end
 	end
@@ -735,9 +739,14 @@ hook.Add("EntityTakeDamage", "TheThing_CombatDamageRules", function(target, dmgi
 		end
 
 		if isFire then
-			local mult = THE_THING.CVars.FireMultiplier:GetFloat()
+			local mult = (target:GetClass() == "npc_thing_trueform") and 1.20 or THE_THING.CVars.FireMultiplier:GetFloat()
 			dmginfo:ScaleDamage(mult)
 			target.LastBurnTime = CurTime()
+			if target:GetClass() == "npc_thing_trueform" then
+				target.TrueFormBurnUntil = math.max(target.TrueFormBurnUntil or 0, CurTime() + 4.5)
+				target.LastBurnAttacker = attacker
+				if target:IsOnFire() then target:Extinguish() end
+			end
 			if dmginfo:IsDamageType(DMG_BLAST) or dmginfo:IsDamageType(DMG_BLAST_SURFACE) then
 				target.LastBlastTime = CurTime()
 			end
@@ -752,7 +761,7 @@ hook.Add("EntityTakeDamage", "TheThing_CombatDamageRules", function(target, dmgi
 		elseif isBullet then
 			local res = THE_THING.CVars.BulletResistance:GetFloat()
 			local clsB = target:GetClass()
-			local isApexBoss = (clsB == "npc_thing_blair" or clsB == "npc_thing_amalgam")
+			local isApexBoss = (clsB == "npc_thing_blair" or clsB == "npc_thing_amalgam" or clsB == "npc_thing_trueform")
 			if isApexBoss then
 				res = math.min(res, 0.78)
 			end
@@ -762,6 +771,20 @@ hook.Add("EntityTakeDamage", "TheThing_CombatDamageRules", function(target, dmgi
 			elseif GetRevolverAmmoMode(attacker, dmginfo) == 4 then
 				-- Armor-Piercing .357 rounds pierce Thing bullet resistance!
 				res = math.max(res, 0.82)
+			end
+			-- True Form Glowing Eye / Chest-Maw Weak-Point Crits (1.5x damage!)
+			if clsB == "npc_thing_trueform" and target.GetWeakPointPositions then
+				local hp = dmginfo:GetDamagePosition()
+				if hp and hp:LengthSqr() > 1 then
+					for _, wp in ipairs(target:GetWeakPointPositions()) do
+						if hp:DistToSqr(wp) <= (30 * 30) then
+							res = res * 1.5
+							target:EmitSound("physics/flesh/flesh_squishy_impact_hard3.wav", 88, 128, 0.95)
+							THE_THING.SpawnBloodBurst(hp, 4, 1.0)
+							break
+						end
+					end
+				end
 			end
 			dmginfo:ScaleDamage(res)
 			THE_THING.SpawnBloodBurst(dmginfo:GetDamagePosition(), 2, 0.7)

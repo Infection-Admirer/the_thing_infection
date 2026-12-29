@@ -179,6 +179,48 @@ function ENT:PerformCrawlerLeap(target)
 	return false
 end
 
+-- Signature Special: Silent Under-Door Slip (squeezes underneath closed unbarricaded doors in 1.2s!)
+function ENT:TrySlipUnderDoor()
+	if not SERVER or CurTime() < (self.NextDoorSlip or 0) then return false end
+	local myPos = self:GetPos()
+	local fwd = self:GetForward(); fwd.z = 0
+	if fwd:LengthSqr() < 0.01 then return false end
+	fwd:Normalize()
+
+	local tr = util.TraceLine({
+		start = myPos + Vector(0, 0, 12),
+		endpos = myPos + Vector(0, 0, 12) + fwd * 48,
+		filter = self,
+		mask = MASK_SOLID,
+	})
+	if tr.Hit and IsValid(tr.Entity) then
+		local cls = tr.Entity:GetClass()
+		if (cls == "prop_door_rotating" or cls == "func_door" or cls == "func_door_rotating")
+			and not (IsValid(tr.Entity.ThingBarricade) and not tr.Entity.ThingBarricade.IsBroken) then
+			self.NextDoorSlip = CurTime() + 4.0
+			self.loco:SetDesiredSpeed(0)
+			local snd = THE_THING.RandomFrom(THE_THING.Config.Sounds.AssimilateQuiet)
+			if snd then self:EmitSound(snd, 68, math.random(120, 145), 0.78) end
+			coroutine.wait(1.2)
+			if not IsValid(self) or self:Health() <= 0 then return false end
+			local farPos = tr.HitPos + fwd * 42
+			local trFit = util.TraceHull({
+				start = farPos + Vector(0, 0, 6),
+				endpos = farPos + Vector(0, 0, 6),
+				mins = Vector(-8, -8, 0),
+				maxs = Vector(8, 8, 16),
+				filter = { self, tr.Entity },
+				mask = MASK_NPCSOLID_BRUSHONLY,
+			})
+			if not trFit.StartSolid then
+				self:SetPos(Vector(farPos.x, farPos.y, myPos.z + 2))
+				return true
+			end
+		end
+	end
+	return false
+end
+
 function ENT:RunBehaviour()
 	-- Brief frantic escape burst right after leaping out of the sizzling Petri Dish
 	if self.SpawnedFromDish then
@@ -253,8 +295,10 @@ function ENT:RunBehaviour()
 					self.loco:Approach(steer, 1)
 					self.loco:FaceTowards(steer)
 					if self.loco:IsStuck() then
-						self.HideSpot = nil
-						self:RecoverFromStuck()
+						if not self:TrySlipUnderDoor() then
+							self.HideSpot = nil
+							self:RecoverFromStuck()
+						end
 					end
 				end
 			end

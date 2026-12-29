@@ -83,16 +83,56 @@ end
 
 function ENT:TrySpecialAttack(target)
 	if not SERVER or not IsValid(target) then return end
-	self.NextSpitTime = CurTime() + (self.SpitCooldown or 7)
+	self.NextSpitTime = CurTime() + (self.SpitCooldown or 6.5)
 
-	local dist = self:GetPos():Distance(target:GetPos())
-	-- Mid-range pounce lunge or corrosive biomass spit
-	if dist < 290 and self.loco:IsOnGround() and math.Rand(0, 1) < 0.5 then
-		local lungeDir = (target:GetPos() - self:GetPos()):GetNormalized()
+	local myPos = self:GetPos()
+	local targetPos = target:GetPos()
+	local dist = myPos:Distance(targetPos)
+	self:SetNWFloat("TheThing_LastAttackTime", CurTime())
+
+	-- Signature Special: Tendril Snare Dash (bursts forward leaving blood-spoor + whips slowing/aim-jolting tendril wrap)
+	if dist <= 340 and dist >= 95 and self.loco:IsOnGround() and math.Rand(0, 1) < 0.65 then
+		local dir = targetPos - myPos
+		dir.z = 0
+		if dir:LengthSqr() > 1 then dir:Normalize() else dir = self:GetForward() end
+		self.loco:FaceTowards(targetPos)
 		self.loco:Jump()
-		self.loco:SetVelocity(lungeDir * 440 + Vector(0, 0, 210))
+		self.loco:SetVelocity(dir * 520 + Vector(0, 0, 175))
+		THE_THING.SpawnBloodBurst(myPos + Vector(0, 0, 16), 5, 1.0)
 		local snd = THE_THING.RandomFrom(THE_THING.Config.Sounds.Erupt)
-		if snd then self:EmitSound(snd, 88, math.random(95, 118), 0.9) end
+		if snd then self:EmitSound(snd, 90, math.random(95, 118), 0.92) end
+
+		local tr = util.TraceLine({
+			start = myPos + Vector(0, 0, 46),
+			endpos = target:WorldSpaceCenter(),
+			filter = { self, target, self.NPCTargetBullseye },
+			mask = MASK_SOLID_BRUSHONLY,
+		})
+		if not tr.Hit then
+			net.Start("TheThing_TendrilBeam")
+				net.WriteEntity(self)
+				net.WriteEntity(target)
+				net.WriteVector(myPos + Vector(0, 0, 46))
+				net.WriteVector(target:WorldSpaceCenter())
+				net.WriteFloat(0.50)
+			net.Broadcast()
+
+			local dmg = DamageInfo()
+			dmg:SetDamage(10)
+			dmg:SetDamageType(DMG_SLASH)
+			dmg:SetAttacker(self)
+			dmg:SetInflictor(self)
+			dmg:SetDamagePosition(target:WorldSpaceCenter())
+			target:TakeDamageInfo(dmg)
+
+			if THE_THING.ApplyInfectionFluidSlow then
+				THE_THING.ApplyInfectionFluidSlow(target, 2.8)
+			end
+			if target:IsPlayer() then
+				target:ViewPunch(Angle(math.Rand(-7, 7), math.Rand(-10, 10), math.Rand(-5, 5)))
+				target:SetVelocity(-dir * 120 + Vector(0, 0, 80))
+			end
+		end
 	else
 		self:FireAcidSpit(target, 0)
 	end

@@ -162,11 +162,35 @@ end
 
 function ENT:TrySpecialAttack(target)
 	if not SERVER or not IsValid(target) or not self:GetIsTransformed() then return end
-	self.NextSpitTime = CurTime() + (self.SpitCooldown or 5.5)
+	self.NextSpitTime = CurTime() + (self.SpitCooldown or 5.2)
 
-	-- Kennel-Thing sprays twin acid jets
-	self:FireAcidSpit(target, -6)
-	self:FireAcidSpit(target, 6)
+	-- Signature Special: Kennel Pack-Howl Rush (buffs nearby Things +20% speed for 5s) + Barbed Flesh Spine Cone!
+	local myPos = self:GetPos()
+	local howl = THE_THING.RandomFrom(THE_THING.Config.Sounds.DogGrowl)
+	if howl then self:EmitSound(howl, 96, math.random(76, 94), 1.0) end
+	if CurTime() >= (self.NextPackHowl or 0) then
+		self.NextPackHowl = CurTime() + 10.0
+		for _, ent in ipairs(ents.FindInSphere(myPos, 620)) do
+			if IsValid(ent) and THE_THING.IsThingMonster(ent) and ent.RunSpeed and ent.RunSpeed > 0 then
+				if not ent._PackBuffed then
+					ent._PackBuffed = true
+					local origRun = ent.RunSpeed
+					ent.RunSpeed = origRun * 1.20
+					timer.Simple(5.0, function()
+						if IsValid(ent) then
+							ent.RunSpeed = origRun
+							ent._PackBuffed = nil
+						end
+					end)
+				end
+			end
+		end
+	end
+
+	-- Spray a tight 3-spine barbed cone
+	for _, yawOff in ipairs({ -10, 0, 10 }) do
+		self:FireAcidSpit(target, yawOff)
+	end
 end
 
 function ENT:RunBehaviour()

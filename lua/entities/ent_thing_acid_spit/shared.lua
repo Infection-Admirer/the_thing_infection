@@ -75,6 +75,28 @@ if SERVER then
 			end
 		end
 
+		-- Spawn sizzling corrosive acid puddle when fired by Bile-Spitter!
+		if self.LeaveAcidPool then
+			local trFloor = util.TraceLine({
+				start = hitPos + Vector(0, 0, 18),
+				endpos = hitPos - Vector(0, 0, 160),
+				filter = { self, owner },
+				mask = MASK_SOLID_BRUSHONLY,
+			})
+			if trFloor.Hit then
+				local pool = ents.Create("ent_thing_acid_pool")
+				if IsValid(pool) then
+					pool:SetPos(trFloor.HitPos + Vector(0, 0, 2))
+					pool.PoolOwner = owner
+					pool.PoolRadius = 68
+					pool.LifeTime = 7.0
+					pool.IsVomitPool = false
+					pool:Spawn()
+					pool:Activate()
+				end
+			end
+		end
+
 		timer.Simple(0, function()
 			if IsValid(self) then self:Remove() end
 		end)

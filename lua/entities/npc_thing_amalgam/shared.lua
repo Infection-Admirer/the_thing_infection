@@ -106,12 +106,21 @@ end
 function ENT:GrantConsumedBiomass(amount)
 	if not SERVER then return end
 	amount = math.max(1, amount or 1)
-	self:SetBiomass(self:GetBiomass() + amount)
+	local newBio = self:GetBiomass() + amount
+	self:SetBiomass(newBio)
 	self:SetHealth(math.min(self:GetMaxHealth(), self:Health() + 160))
 	self.FrenzyUntil = CurTime() + 4.0
 	local roar = THE_THING.RandomFrom(THE_THING.Config.Sounds.BlairRoar)
 	if roar then self:EmitSound(roar, 100, 82, 0.95) end
 	THE_THING.SpawnBloodBurst(self:WorldSpaceCenter(), 8, 1.2)
+	local req = THE_THING.CVars.TrueFormBiomass and THE_THING.CVars.TrueFormBiomass:GetInt() or 10
+	if newBio >= req and not self.IsEvolving and not self.SeekingTrueFormSpace then
+		self.SeekingTrueFormSpace = true
+		THE_THING.BroadcastRadio(string.format("[WARNING] Edvard-Adam Amalgam reached %d Biomass — seeking open space for TRUE FORM!", newBio), Color(255, 65, 50))
+		if THE_THING.HasTrueFormSpace(self:GetPos(), self) then
+			self:EvolveIntoTrueForm()
+		end
+	end
 end
 
 function ENT:FindClearBudPos()

@@ -18,8 +18,12 @@ function ENT:SetupDataTables()
 	self:NetworkVar("Int", 0, "Biomass")
 	self:NetworkVar("Int", 1, "VisualVariant")
 	self:NetworkVar("Int", 2, "SeveredLimbMask")
+	self:NetworkVar("Int", 3, "AnimState")
 	self:NetworkVar("Float", 0, "TransformStart")
 	self:NetworkVar("Float", 1, "TransformEnd")
+	self:NetworkVar("Float", 3, "MergeSplitEnd")
+	self:NetworkVar("Float", 4, "SpecialAnimEnd")
+	self:NetworkVar("Entity", 1, "MergePartner")
 end
 
 -- Strip HL2 zombie headcrab bodygroups (1..5) and antlion wings (1) so alternate Thing models look pure Thing!
@@ -1521,6 +1525,416 @@ function ENT:FireAcidSpit(target, spreadAngle)
 
 	local snd = file.Exists("sound/" .. THE_THING.Config.Sounds.AcidSpit, "GAME") and THE_THING.Config.Sounds.AcidSpit or THE_THING.Config.Sounds.AcidSpitFallback
 	self:EmitSound(snd, 82, math.random(85, 110), 0.9)
+	return spit
+end
+
+-- Shared strict 5x clearance check for The True Form (~500u tall, ~220u wide)
+function THE_THING.HasTrueFormSpace(pos, ignoreEnt)
+	if not pos then return false end
+	local filter = IsValid(ignoreEnt) and { ignoreEnt } or {}
+	local trHull = util.TraceHull({
+		start = pos + Vector(0, 0, 18),
+		endpos = pos + Vector(0, 0, 480),
+		mins = Vector(-108, -108, 0),
+		maxs = Vector(108, 108, 24),
+		filter = filter,
+		mask = MASK_SOLID_BRUSHONLY,
+	})
+	if trHull.StartSolid or trHull.Hit then return false end
+
+	-- Verify 4 outer corners also have open sky or >= 470u clearance (zero roof clipping!)
+	for _, off in ipairs({ Vector(96, 96, 0), Vector(-96, 96, 0), Vector(96, -96, 0), Vector(-96, -96, 0) }) do
+		local trC = util.TraceLine({
+			start = pos + off + Vector(0, 0, 16),
+			endpos = pos + off + Vector(0, 0, 485),
+			filter = filter,
+			mask = MASK_SOLID_BRUSHONLY,
+		})
+		if trC.StartSolid or (trC.Hit and not trC.HitSky and trC.HitPos.z < (pos.z + 470)) then
+			return false
+		end
+	end
+	return true
+end
+
+-- Find the nearest open 5x space for a 10-biomass Boss to evolve into The True Form
+function THE_THING.FindOpenTrueFormSpot(origin, ignoreEnt)
+	if THE_THING.HasTrueFormSpace(origin, ignoreEnt) then
+		return origin
+	end
+
+	-- 1. Search loaded NavMesh areas, strongly preferring open-sky outdoor spots!
+	if navmesh and navmesh.IsLoaded and navmesh.IsLoaded() then
+		local areas = navmesh.Find(origin, 4200, 1600, 1600)
+		local bestPos, bestScore = nil, math.huge
+		if areas then
+			for _, a in ipairs(areas) do
+				if IsValid(a) then
+					local sz = math.min(a:GetSizeX(), a:GetSizeY())
+					if sz >= 160 then
+						local c = a:GetCenter()
+						local d = origin:Distance(c)
+						if d < bestScore and THE_THING.HasTrueFormSpace(c, ignoreEnt) then
+							bestScore = d
+							bestPos = c
+						end
+					end
+				end
+			end
+		end
+		if bestPos then return bestPos end
+	end
+
+	-- 2. Radial outdoor ray fallback
+	for _, rad in ipairs({ 260, 480, 760, 1100, 1500, 2000 }) do
+		for deg = 0, 315, 45 do
+			local a = math.rad(deg)
+			local cand = origin + Vector(math.cos(a) * rad, math.sin(a) * rad, 120)
+			local trDown = util.TraceLine({
+				start = cand,
+				endpos = cand - Vector(0, 0, 480),
+				filter = ignoreEnt,
+				mask = MASK_SOLID_BRUSHONLY,
+			})
+			if trDown.Hit and not trDown.StartSolid and THE_THING.HasTrueFormSpace(trDown.HitPos, ignoreEnt) then
+				return trDown.HitPos
+			end
+		end
+	end
+	return nil
+end
+
+local MERGEABLE_NORMAL_VARIANTS = {
+	assimilator = true,
+	palmer = true,
+	splitface = true,
+	norris = true,
+	spitter = true,
+	dog = true,
+}
+
+-- Check if a Thing can merge with a nearby Thing (Normal merges when injured/grouping; Bosses absorb Normal Things toward True Form!)
+function ENT:FindMergePartner()
+	if not SERVER or not THE_THING.CVars.MergeSplitEnable or not THE_THING.CVars.MergeSplitEnable:GetBool() then return nil end
+	if self.IsMergingOrSplitting or self.IsEvolving or self:IsOnFire() or self:IsTransforming() then return nil end
+	local now = CurTime()
+	if now < (self.NextMergeTime or 0) then return nil end
+
+	local v = self.ThingVariant
+	local isBoss = (v == "blair" or v == "amalgam")
+	if not isBoss and not MERGEABLE_NORMAL_VARIANTS[v] then return nil end
+
+	local needMerge = false
+	if isBoss then
+		local tfReq = THE_THING.CVars.TrueFormBiomass and THE_THING.CVars.TrueFormBiomass:GetInt() or 10
+		needMerge = (self:GetBiomass() < tfReq) or (self:Health() < self:GetMaxHealth() * 0.80)
+	else
+		needMerge = (self:Health() < self:GetMaxHealth() * 0.65) or (self:GetBiomass() < (THE_THING.CVars.BlairThreshold and THE_THING.CVars.BlairThreshold:GetInt() or 3))
+	end
+	if not needMerge then return nil end
+
+	local myPos = self:GetPos()
+	local maxR = isBoss and 240 or 260
+	for _, ent in ipairs(ents.FindInSphere(myPos, maxR)) do
+		if IsValid(ent) and ent ~= self and THE_THING.IsThingMonster(ent) and ent:Health() > 0 and not ent.HasDied then
+			local pv = ent.ThingVariant
+			if MERGEABLE_NORMAL_VARIANTS[pv] and not ent.IsMergingOrSplitting and not ent.IsEvolving and not ent:IsOnFire() and not ent:IsTransforming() then
+				if (not ent.GetIsTransformed or ent:GetIsTransformed()) then
+					if isBoss or (ent:Health() <= ent:GetMaxHealth() * 0.72 or self:Health() <= self:GetMaxHealth() * 0.65) then
+						local canSee = THE_THING.HasClearSight and THE_THING.HasClearSight(myPos + Vector(0, 0, 44), ent:WorldSpaceCenter(), { self, ent })
+						if canSee then
+							return ent
+						end
+					end
+				end
+			end
+		end
+	end
+	return nil
+end
+
+-- Custom 2.2s Merge Animation: tendrils pull partner into host, increasing Biomass by +1 (interruptible by fire!)
+function ENT:PerformMergeWith(partner)
+	if not SERVER or not IsValid(partner) or partner == self then return false end
+	if self.IsMergingOrSplitting or partner.IsMergingOrSplitting then return false end
+
+	local dur = 2.2
+	local endT = CurTime() + dur
+	self.IsMergingOrSplitting = true
+	partner.IsMergingOrSplitting = true
+	self.NextMergeTime = endT + 16.0
+	partner.NextMergeTime = endT + 16.0
+	self:SetAnimState(THE_THING.ANIM_MERGING or 3)
+	partner:SetAnimState(THE_THING.ANIM_MERGING or 3)
+	self:SetNWInt("TheThing_AnimState", THE_THING.ANIM_MERGING or 3)
+	partner:SetNWInt("TheThing_AnimState", THE_THING.ANIM_MERGING or 3)
+	self:SetMergeSplitEnd(endT)
+	partner:SetMergeSplitEnd(endT)
+	self:SetMergePartner(partner)
+
+	net.Start("TheThing_MergeSplitFX")
+		net.WriteUInt(0, 2) -- 0 = Merge
+		net.WriteEntity(self)
+		net.WriteEntity(partner)
+		net.WriteFloat(dur)
+	net.Broadcast()
+
+	local snd = THE_THING.RandomFrom(THE_THING.Config.Sounds.FleshTear)
+	if snd then self:EmitSound(snd, 94, math.random(74, 92), 1.0) end
+	THE_THING.SpawnBloodBurst((self:WorldSpaceCenter() + partner:WorldSpaceCenter()) * 0.5, 8, 1.2)
+
+	self.loco:SetDesiredSpeed(0)
+	partner.loco:SetDesiredSpeed(0)
+
+	local aborted = false
+	local startPartnerPos = partner:GetPos()
+	local t0 = CurTime()
+	while IsValid(self) and IsValid(partner) and self:Health() > 0 and partner:Health() > 0 and CurTime() < endT do
+		if self:IsOnFire() or partner:IsOnFire() or self.HasDied or partner.HasDied then
+			aborted = true
+			break
+		end
+		local frac = math.Clamp((CurTime() - t0) / dur, 0, 1)
+		self.loco:SetDesiredSpeed(0)
+		self.loco:FaceTowards(partner:GetPos())
+		partner.loco:SetDesiredSpeed(0)
+		partner.loco:FaceTowards(self:GetPos())
+		-- Smoothly pull absorbed partner into host torso
+		local pullPos = LerpVector(frac * 0.65, startPartnerPos, self:GetPos() + self:GetForward() * 20)
+		partner:SetPos(Vector(pullPos.x, pullPos.y, startPartnerPos.z))
+		if math.random() < 0.14 then
+			THE_THING.SpawnBloodBurst(partner:WorldSpaceCenter(), 2, 0.85)
+		end
+		coroutine.wait(0.08)
+	end
+
+	if IsValid(self) then
+		self.IsMergingOrSplitting = false
+		self:SetAnimState(0)
+		self:SetNWInt("TheThing_AnimState", 0)
+		self:SetMergeSplitEnd(0)
+		self:SetMergePartner(NULL)
+	end
+	if IsValid(partner) then
+		partner.IsMergingOrSplitting = false
+		partner:SetAnimState(0)
+		partner:SetNWInt("TheThing_AnimState", 0)
+		partner:SetMergeSplitEnd(0)
+	end
+
+	if aborted or not IsValid(self) or not IsValid(partner) or self:Health() <= 0 then
+		return false
+	end
+
+	-- Merge completed: absorb partner, +1 Biomass, heal host!
+	local isBoss = (self.ThingVariant == "blair" or self.ThingVariant == "amalgam")
+	local heal = isBoss and 260 or 120
+	self:SetHealth(math.min(self:GetMaxHealth(), self:Health() + heal))
+	THE_THING.SpawnBloodBurst(self:WorldSpaceCenter(), 14, 1.45)
+	local roar = THE_THING.RandomFrom(THE_THING.Config.Sounds.Erupt)
+	if roar then self:EmitSound(roar, 98, math.random(78, 96), 1.0) end
+	if THE_THING.TransferUndoOwnership then
+		THE_THING.TransferUndoOwnership(partner, self)
+	end
+	partner:RemoveNPCTargetBullseye()
+	partner:Remove()
+
+	self:GrantConsumedBiomass(1)
+	return true
+end
+
+-- Custom 2.0s Split Animation: spends -1 Biomass to tear off a brand-new active Thing!
+function ENT:PerformSplitThing()
+	if not SERVER or not THE_THING.CVars.MergeSplitEnable or not THE_THING.CVars.MergeSplitEnable:GetBool() then return false end
+	if self.IsMergingOrSplitting or self.IsEvolving or self:IsOnFire() or self:IsTransforming() then return false end
+	if not MERGEABLE_NORMAL_VARIANTS[self.ThingVariant] then return false end
+	if self:GetBiomass() < 1 then return false end
+	if self:Health() < (self:GetMaxHealth() * 0.55) then return false end
+	if THE_THING.CountActiveThings() >= THE_THING.CVars.MaxThings:GetInt() then return false end
+	if CurTime() < (self.NextSplitTime or 0) then return false end
+
+	-- Find a verified clear side spot to birth the split clone
+	local myPos = self:GetPos()
+	local right = self:GetRight()
+	local spawnPos = nil
+	for _, dir in ipairs({ right, -right, -self:GetForward(), self:GetForward() }) do
+		local cand = myPos + dir * 68 + Vector(0, 0, 12)
+		local tr = util.TraceHull({
+			start = myPos + Vector(0, 0, 24),
+			endpos = cand,
+			mins = Vector(-14, -14, 0),
+			maxs = Vector(14, 14, 68),
+			filter = self,
+			mask = MASK_NPCSOLID_BRUSHONLY,
+		})
+		if not tr.Hit and not tr.StartSolid then
+			spawnPos = Vector(cand.x, cand.y, myPos.z + 4)
+			break
+		end
+	end
+	if not spawnPos then return false end
+
+	local dur = 2.0
+	local endT = CurTime() + dur
+	self.IsMergingOrSplitting = true
+	self.NextSplitTime = endT + 22.0
+	self:SetAnimState(THE_THING.ANIM_SPLITTING or 4)
+	self:SetNWInt("TheThing_AnimState", THE_THING.ANIM_SPLITTING or 4)
+	self:SetMergeSplitEnd(endT)
+	self.loco:SetDesiredSpeed(0)
+
+	net.Start("TheThing_MergeSplitFX")
+		net.WriteUInt(1, 2) -- 1 = Split
+		net.WriteEntity(self)
+		net.WriteEntity(NULL)
+		net.WriteFloat(dur)
+	net.Broadcast()
+
+	local snd = THE_THING.RandomFrom(THE_THING.Config.Sounds.Shriek)
+	if snd then self:EmitSound(snd, 94, math.random(84, 108), 1.0) end
+
+	local aborted = false
+	while IsValid(self) and self:Health() > 0 and CurTime() < endT do
+		if self:IsOnFire() or self.HasDied then
+			aborted = true
+			break
+		end
+		self.loco:SetDesiredSpeed(0)
+		if math.random() < 0.16 then
+			THE_THING.SpawnBloodBurst(self:WorldSpaceCenter(), 3, 0.95)
+		end
+		coroutine.wait(0.08)
+	end
+
+	if not IsValid(self) or self:Health() <= 0 then return false end
+	self.IsMergingOrSplitting = false
+	self:SetAnimState(0)
+	self:SetNWInt("TheThing_AnimState", 0)
+	self:SetMergeSplitEnd(0)
+	if aborted then return false end
+
+	-- Spend 1 Biomass and birth the split Thing!
+	self:SetBiomass(math.max(0, self:GetBiomass() - 1))
+	local childCls = THE_THING.RandomFrom({ "npc_thing_assimilator", "npc_thing_palmer", "npc_thing_splitface", "npc_thing_norris", "npc_thing_spitter" })
+	local child = ents.Create(childCls)
+	if IsValid(child) then
+		child:SetPos(spawnPos)
+		child:SetAngles(Angle(0, self:GetAngles().y, 0))
+		child.InitialEnemy = IsValid(self.Enemy) and self.Enemy or nil
+		child.StartTransforming = true
+		child.TransformDuration = 1.0
+		child:Spawn()
+		child:Activate()
+		THE_THING.SpawnBloodBurst(spawnPos + Vector(0, 0, 28), 10, 1.25)
+		THE_THING.BroadcastRadio("[OUTPOST 31] A Thing just split apart into two organisms!", Color(255, 110, 75))
+		return true
+	end
+	return false
+end
+
+-- Boss Open-Space Seeking & True Form Evolution (triggered when Blair/Amalgam reaches thing_trueform_biomass = 10)
+function ENT:EvolveIntoTrueForm()
+	if not SERVER or self.IsEvolving or self.HasDied then return false end
+	if not THE_THING.HasTrueFormSpace(self:GetPos(), self) then
+		return false
+	end
+	self.IsEvolving = true
+	self.SeekingTrueFormSpace = false
+	local pos = self:GetPos()
+	local ang = self:GetAngles()
+	local sourceMaxHP = self:GetMaxHealth() or 1650
+	local curBio = self:GetBiomass()
+
+	THE_THING.BroadcastRadio("[CRITICAL WARNING] APEX BOSS HAS 10 BIOMASS — EVOLVING INTO THE TRUE FORM!", Color(255, 40, 40))
+	local roar = THE_THING.RandomFrom(THE_THING.Config.Sounds.BlairRoar)
+	if roar then self:EmitSound(roar, 110, 52, 1.0) end
+	util.ScreenShake(pos, 14, 8, 3.5, 1800)
+	THE_THING.SpawnBloodBurst(pos + Vector(0, 0, 40), 20, 2.2)
+
+	timer.Simple(3.2, function()
+		if not IsValid(self) or self.HasDied then return end
+		if not THE_THING.HasTrueFormSpace(self:GetPos(), self) then
+			self.IsEvolving = false
+			self.SeekingTrueFormSpace = true
+			return
+		end
+		local tf = ents.Create("npc_thing_trueform")
+		if IsValid(tf) then
+			tf:SetPos(self:GetPos())
+			tf:SetAngles(Angle(0, ang.y, 0))
+			tf.SourceBossMaxHP = sourceMaxHP
+			tf.InitialBiomass = curBio
+			tf:Spawn()
+			tf:Activate()
+			if THE_THING.TransferUndoOwnership then
+				THE_THING.TransferUndoOwnership(self, tf)
+			end
+		end
+		self:RemoveNPCTargetBullseye()
+		self:Remove()
+	end)
+	return true
+end
+
+function ENT:StepSeekTrueFormSpace()
+	if not SERVER or not self.SeekingTrueFormSpace then return false end
+	local myPos = self:GetPos()
+	if THE_THING.HasTrueFormSpace(myPos, self) then
+		self:EvolveIntoTrueForm()
+		return true
+	end
+
+	if not self.TrueFormGoalPos or CurTime() >= (self.NextTrueFormScan or 0) then
+		self.NextTrueFormScan = CurTime() + 4.0
+		self.TrueFormGoalPos = THE_THING.FindOpenTrueFormSpot(myPos, self)
+	end
+
+	if not self.TrueFormGoalPos then
+		return false -- Cramped map: remain active Boss and keep scanning
+	end
+
+	local goal = self.TrueFormGoalPos
+	self:PlaySafeActivity({ ACT_RUN, ACT_WALK })
+	self.loco:SetDesiredSpeed((self.RunSpeed or 270) * 1.12)
+
+	local door = self:FindBlockingDoor(96, goal)
+	if IsValid(door) then
+		self:SmashDoor(door)
+		return true
+	end
+	local bar = self:FindBlockingBarricade(96)
+	if IsValid(bar) then
+		self:BreachBarricade(bar)
+		return true
+	end
+
+	local useNav = navmesh and navmesh.IsLoaded and navmesh.IsLoaded()
+	if useNav then
+		if not self._tfPath or CurTime() >= (self._tfPathNext or 0) then
+			self._tfPath = Path("Follow")
+			self._tfPath:SetMinLookAheadDistance(36)
+			self._tfPath:SetGoalTolerance(64)
+			self._tfPath:Compute(self, goal)
+			self._tfPathNext = CurTime() + 0.6
+		end
+		if self._tfPath and self._tfPath:IsValid() then
+			self._tfPath:Update(self)
+		else
+			local steer = self:ComputeSteerPoint(goal)
+			self.loco:Approach(steer, 1)
+			self.loco:FaceTowards(steer)
+		end
+	else
+		local steer = self:ComputeSteerPoint(goal)
+		self.loco:Approach(steer, 1)
+		self.loco:FaceTowards(steer)
+	end
+
+	if self:CheckMidAirFreeze() or self.loco:IsStuck() or self:CheckProgressStuck(goal) then
+		self:RecoverFromStuck(goal)
+		self._tfPathNext = 0
+	end
+	return true
 end
 
 function ENT:OnInjured(dmginfo)
@@ -2087,12 +2501,42 @@ function ENT:RunBehaviour()
 			self.loco:SetDesiredSpeed(0)
 			self:PlaySafeActivity({ ACT_IDLE })
 			coroutine.wait(0.4)
+		elseif self.SeekingTrueFormSpace then
+			if not self:StepSeekTrueFormSpace() then
+				self:RefreshPreyTarget(1800)
+				if IsValid(self.Enemy) then
+					self:PlaySafeActivity({ ACT_RUN, ACT_WALK })
+					local status = self:ChaseStep(self.Enemy, self.RunSpeed or 280, self.MeleeRange or 76)
+					if status == "reached" and IsValid(self.Enemy) then
+						self:PerformMeleeAttack(self.Enemy)
+					end
+				end
+			end
+			coroutine.yield()
 		elseif self:RunFirePanicIfBurning() then
 			coroutine.yield()
 		else
+			-- Tactical Merge Check (normal Things & Bosses absorbing normal Things toward 10 biomass!)
+			local mergePartner = self:FindMergePartner()
+			if IsValid(mergePartner) then
+				self:PerformMergeWith(mergePartner)
+				coroutine.yield()
+			end
+
 			self:RefreshPreyTarget(1800)
 
 			if IsValid(self.Enemy) then
+				-- Tactical Split Check when healthy, >= 1 Biomass, and facing multiple threats!
+				if self:GetBiomass() >= 1 and self:Health() >= self:GetMaxHealth() * 0.55 and CurTime() >= (self.NextSplitTime or 0) then
+					local threats = 0
+					for _, e in ipairs(ents.FindInSphere(self:GetPos(), 600)) do
+						if self:IsValidPrey(e) then threats = threats + 1 end
+						if threats >= 2 then break end
+					end
+					if threats >= 2 and self:PerformSplitThing() then
+						coroutine.yield()
+					end
+				end
 				self.LastPreySeenTime = CurTime()
 				self:PlaySafeActivity({ ACT_RUN, ACT_WALK, ACT_HL2MP_RUN_ZOMBIE })
 				local status = self:ChaseStep(self.Enemy, self.RunSpeed or 280, self.MeleeRange or 76)

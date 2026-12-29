@@ -126,11 +126,34 @@ function ENT:TrySpecialAttack(target)
 	if pullDir:LengthSqr() > 1 then
 		pullDir:Normalize()
 		if target:IsPlayer() then
-			target:SetVelocity(pullDir * 360 + Vector(0, 0, 140))
+			target:SetVelocity(pullDir * 390 + Vector(0, 0, 145))
 		elseif target.loco then
-			target.loco:SetVelocity(pullDir * 320 + Vector(0, 0, 120))
+			target.loco:SetVelocity(pullDir * 340 + Vector(0, 0, 125))
 		else
-			target:SetVelocity(pullDir * 280 + Vector(0, 0, 120))
+			target:SetVelocity(pullDir * 300 + Vector(0, 0, 125))
 		end
 	end
+
+	-- Signature upgrade: Chest-Maw Clamp — if prey is yanked within 95u, clamp down immediately for a heavy bite!
+	timer.Simple(0.32, function()
+		if not IsValid(self) or self.HasDied or self:Health() <= 0 or not IsValid(target) then return end
+		if (target:IsPlayer() and not target:Alive()) or (not target:IsPlayer() and target:Health() <= 0) then return end
+		if self:GetPos():Distance(target:GetPos()) <= 98 then
+			local bitePos = target:WorldSpaceCenter()
+			local biteDmg = DamageInfo()
+			biteDmg:SetDamage(45)
+			biteDmg:SetDamageType(DMG_SLASH)
+			biteDmg:SetAttacker(self)
+			biteDmg:SetInflictor(self)
+			biteDmg:SetDamagePosition(bitePos)
+			target:TakeDamageInfo(biteDmg)
+			THE_THING.SpawnBloodBurst(bitePos, 8, 1.25)
+			local crunch = THE_THING.RandomFrom(THE_THING.Config.Sounds.FleshTear)
+			if crunch then self:EmitSound(crunch, 94, math.random(74, 92), 1.0) end
+			self:SetNWFloat("TheThing_LastAttackTime", CurTime())
+			if target:IsPlayer() then
+				target:ViewPunch(Angle(14, math.Rand(-10, 10), math.Rand(-8, 8)))
+			end
+		end
+	end)
 end

@@ -434,8 +434,45 @@ function ENT:RunBehaviour()
 			end
 
 			if self:GetIsHanging() then
-				self.HangGoalPos = target:GetPos()
-				self:PlaySafeActivity({ ACT_RUN, ACT_IDLE })
+				local flatDist = Vector(self:GetPos().x - target:GetPos().x, self:GetPos().y - target:GetPos().y, 0):Length()
+				-- Signature Special: Ceiling Drop-Ambush (plummets onto prey directly below in a multi-tendril snare burst!)
+				if flatDist <= 98 and (self:GetPos().z - target:GetPos().z) >= 65 and CurTime() >= (self.NextDropAmbush or 0) then
+					self.NextDropAmbush = CurTime() + 9.0
+					self:DropFromCeiling(5.5)
+					self.loco:SetVelocity(Vector(0, 0, -240))
+					local roar = THE_THING.RandomFrom(THE_THING.Config.Sounds.Erupt)
+					if roar then self:EmitSound(roar, 96, math.random(84, 108), 1.0) end
+					timer.Simple(0.35, function()
+						if not IsValid(self) or self.HasDied or self:Health() <= 0 then return end
+						local pos = self:GetPos()
+						util.ScreenShake(pos, 8, 7, 0.75, 480)
+						THE_THING.SpawnBloodBurst(pos + Vector(0, 0, 20), 9, 1.25)
+						for _, vic in ipairs(ents.FindInSphere(pos, 145)) do
+							if IsValid(vic) and vic ~= self and self:IsValidPrey(vic) then
+								net.Start("TheThing_TendrilBeam")
+									net.WriteEntity(self)
+									net.WriteEntity(vic)
+									net.WriteVector(pos + Vector(0, 0, 24))
+									net.WriteVector(vic:WorldSpaceCenter())
+									net.WriteFloat(0.65)
+								net.Broadcast()
+								local d = DamageInfo()
+								d:SetDamage(30)
+								d:SetDamageType(DMG_CLUB)
+								d:SetAttacker(self)
+								d:SetInflictor(self)
+								d:SetDamagePosition(vic:WorldSpaceCenter())
+								vic:TakeDamageInfo(d)
+								if THE_THING.ApplyInfectionFluidSlow then
+									THE_THING.ApplyInfectionFluidSlow(vic, 3.5)
+								end
+							end
+						end
+					end)
+				else
+					self.HangGoalPos = target:GetPos()
+					self:PlaySafeActivity({ ACT_RUN, ACT_IDLE })
+				end
 				coroutine.wait(0.15)
 			else
 				self.HangGoalPos = nil
