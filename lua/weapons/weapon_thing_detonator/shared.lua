@@ -9,9 +9,9 @@ SWEP.Spawnable = true
 SWEP.AdminOnly = false
 
 SWEP.Primary.ClipSize = -1
-SWEP.Primary.DefaultClip = 6
+SWEP.Primary.DefaultClip = 4
 SWEP.Primary.Automatic = false
-SWEP.Primary.Ammo = "SLAM"
+SWEP.Primary.Ammo = "thing_c4"
 
 SWEP.Secondary.ClipSize = -1
 SWEP.Secondary.DefaultClip = -1

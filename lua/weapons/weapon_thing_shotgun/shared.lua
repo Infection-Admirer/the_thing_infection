@@ -19,7 +19,7 @@ SWEP.DrawCrosshair = true
 SWEP.Primary.ClipSize = 6
 SWEP.Primary.DefaultClip = 18
 SWEP.Primary.Automatic = false
-SWEP.Primary.Ammo = "Buckshot"
+SWEP.Primary.Ammo = "thing_12g_buck"
 
 SWEP.Secondary.ClipSize = -1
 SWEP.Secondary.DefaultClip = -1
@@ -60,122 +60,132 @@ SWEP.AmmoModes = {
 	{
 		id = 1,
 		name = "Buckshot",
+		ammoType12G = "thing_12g_buck",
+		ammoType4G  = "thing_4g_buck",
 		color = Color(235, 95, 80),
 		pellets = 8,
 		pelletBonusMult = 1,
 		dmg = 14,
 		npcDmg = 11,
-		spreadHip = 0.068,
-		spreadADS = 0.036,
+		spreadHip = 0.072,
+		spreadADS = 0.038,
 		force = 12,
-		recoilMult = 0.92,
+		recoilMult = 0.94,
 		clipCap12G = 6,
 		clipCap4G = 4,
 		reserveCost = 1,
-		fireDelayMult = 0.90,
-		pumpDelayMult = 0.92,
-		reloadDelayMult = 0.88,
+		fireDelayMult = 0.92,
+		pumpDelayMult = 0.94,
+		reloadDelayMult = 0.90,
 		switchTimeMult = 0.85,
 		adsSpeedMult = 1.15,
-		maxRange = 1100,
+		maxRange = 1000,
 		hudNote = "FAST CQC",
 		tracer = nil,
 	},
 	{
 		id = 2,
 		name = "Slugs",
+		ammoType12G = "thing_12g_slug",
+		ammoType4G  = "thing_4g_slug",
 		color = Color(125, 205, 255),
 		pellets = 1,
 		pelletBonusMult = 0,
-		dmg = 118,
-		npcDmg = 85,
-		spreadHip = 0.034,
+		dmg = 112,
+		npcDmg = 80,
+		spreadHip = 0.044,
 		spreadADS = 0.003,
 		force = 34,
-		recoilMult = 1.42,
-		clipCap12G = 5,
+		recoilMult = 1.52,
+		clipCap12G = 4,
 		clipCap4G = 3,
 		reserveCost = 1,
-		fireDelayMult = 1.12,
-		pumpDelayMult = 1.10,
-		reloadDelayMult = 1.12,
-		switchTimeMult = 1.05,
-		adsSpeedMult = 0.95,
-		maxRange = 4096,
-		hudNote = "ADS PRECISION",
+		fireDelayMult = 1.18,
+		pumpDelayMult = 1.16,
+		reloadDelayMult = 1.18,
+		switchTimeMult = 1.08,
+		adsSpeedMult = 0.92,
+		maxRange = 3800,
+		hudNote = "ADS PRECISION / KICK",
 		tracer = "Tracer",
 	},
 	{
 		id = 3,
 		name = "Dragon's Breath",
+		ammoType12G = "thing_12g_db",
+		ammoType4G  = "thing_4g_db",
 		color = Color(255, 148, 42),
 		pellets = 8,
 		pelletBonusMult = 1,
-		dmg = 10,
-		npcDmg = 8,
-		spreadHip = 0.105,
-		spreadADS = 0.070,
-		force = 8,
-		recoilMult = 1.26,
-		clipCap12G = 4,
-		clipCap4G = 3,
-		reserveCost = 2,
-		fireDelayMult = 1.28,
-		pumpDelayMult = 1.25,
-		reloadDelayMult = 1.28,
-		switchTimeMult = 1.22,
-		adsSpeedMult = 0.88,
-		maxRange = 420,
-		hudNote = "SHORT RANGE",
+		dmg = 8,
+		npcDmg = 6,
+		spreadHip = 0.118,
+		spreadADS = 0.082,
+		force = 7,
+		recoilMult = 1.38,
+		clipCap12G = 3,
+		clipCap4G = 2,
+		reserveCost = 1,
+		fireDelayMult = 1.34,
+		pumpDelayMult = 1.30,
+		reloadDelayMult = 1.36,
+		switchTimeMult = 1.28,
+		adsSpeedMult = 0.84,
+		maxRange = 360,
+		hudNote = "SHORT / IGNITION ONLY",
 		tracer = "AirboatGunTracer",
 	},
 	{
 		id = 4,
 		name = "Flechette",
+		ammoType12G = "thing_12g_flechette",
+		ammoType4G  = "thing_4g_flechette",
 		color = Color(135, 240, 220),
-		pellets = 10,
+		pellets = 9,
 		pelletBonusMult = 1,
-		dmg = 12,
-		npcDmg = 9,
-		spreadHip = 0.058,
-		spreadADS = 0.024,
+		dmg = 10,
+		npcDmg = 8,
+		spreadHip = 0.062,
+		spreadADS = 0.026,
 		force = 9,
-		recoilMult = 1.18,
+		recoilMult = 1.26,
 		clipCap12G = 4,
 		clipCap4G = 3,
-		reserveCost = 2,
-		fireDelayMult = 1.18,
-		pumpDelayMult = 1.16,
-		reloadDelayMult = 1.24,
-		switchTimeMult = 1.18,
-		adsSpeedMult = 0.90,
-		maxRange = 2200,
-		hudNote = "MID-LONG / SLOW",
+		reserveCost = 1,
+		fireDelayMult = 1.22,
+		pumpDelayMult = 1.20,
+		reloadDelayMult = 1.28,
+		switchTimeMult = 1.22,
+		adsSpeedMult = 0.88,
+		maxRange = 2000,
+		hudNote = "PIERCES RESIST / SLOW",
 		tracer = "Tracer",
 	},
 	{
 		id = 5,
 		name = "Frag-13",
 		heavyName = "Frag-4",
+		ammoType12G = "thing_12g_frag13",
+		ammoType4G  = "thing_4g_frag4",
 		color = Color(255, 92, 58),
 		pellets = 1,
 		pelletBonusMult = 0,
-		dmg = 45,
-		npcDmg = 35,
-		spreadHip = 0.042,
-		spreadADS = 0.008,
+		dmg = 42,
+		npcDmg = 32,
+		spreadHip = 0.048,
+		spreadADS = 0.010,
 		force = 24,
-		recoilMult = 1.72,
+		recoilMult = 1.88,
 		clipCap12G = 2,
 		clipCap4G = 2,
-		reserveCost = 3,
-		fireDelayMult = 1.52,
-		pumpDelayMult = 1.42,
-		reloadDelayMult = 1.50,
-		switchTimeMult = 1.42,
-		adsSpeedMult = 0.78,
-		maxRange = 2600,
-		hudNote = "HEAVY ORDNANCE",
+		reserveCost = 1,
+		fireDelayMult = 1.62,
+		pumpDelayMult = 1.50,
+		reloadDelayMult = 1.58,
+		switchTimeMult = 1.48,
+		adsSpeedMult = 0.74,
+		maxRange = 2400,
+		hudNote = "SCARCE ORDNANCE",
 		tracer = "AirboatGunTracer",
 	},
 }
@@ -196,6 +206,12 @@ function SWEP:SetupDataTables()
 	self:NetworkVar("Float", 6, "SwitchEnd")
 	self:NetworkVar("Int", 0, "AmmoMode")
 	self:NetworkVar("Int", 1, "PendingAmmoMode")
+	self:NetworkVar("String", 0, "ActiveAmmoName")
+end
+
+function SWEP:GetAmmoTypeForMode(modeId)
+	local spec = modeId and self:GetAmmoSpecById(modeId) or self:GetActiveAmmoSpec()
+	return self.HeavyBoom and (spec.ammoType4G or "thing_4g_buck") or (spec.ammoType12G or "thing_12g_buck")
 end
 
 function SWEP:GetAmmoSpecById(idx)
@@ -255,6 +271,9 @@ function SWEP:Initialize()
 	self:SetSwitchEnd(0)
 	self:SetAmmoMode(1)
 	self:SetPendingAmmoMode(0)
+	local baseAmmo = self.HeavyBoom and "thing_4g_buck" or "thing_12g_buck"
+	self.Primary.Ammo = baseAmmo
+	self:SetActiveAmmoName(baseAmmo)
 	self.ADSBlend = 0
 	self.ReloadWasEmpty = false
 	self.NextAmmoSwitch = 0
@@ -762,33 +781,17 @@ function SWEP:Think()
 		if now >= switchEnd then
 			local oldMode = self:GetAmmoMode()
 			local targetMode = self:GetPendingAmmoMode()
+			local oldAmmo = self:GetAmmoTypeForMode(oldMode)
+			local newAmmo = self:GetAmmoTypeForMode(targetMode)
 			self:SetAmmoMode(targetMode)
 			self:SetPendingAmmoMode(0)
 			self:SetSwitchStart(0)
 			self:SetSwitchEnd(0)
 			if SERVER then
 				local newMaxClip = self:GetMaxClipForMode(targetMode)
-				if self:IsInfiniteAmmo() then
-					self:SetClip1(newMaxClip)
-				else
-					local oldClip = math.max(0, self:Clip1())
-					local oldCost = self:GetReserveCostForMode(oldMode)
-					local newCost = self:GetReserveCostForMode(targetMode)
-					local reserve = math.max(0, owner:GetAmmoCount(self.Primary.Ammo))
-					local unloadedVal = oldClip * oldCost
-					local totalAvail = reserve + unloadedVal
-					local newClip = 0
-					if oldClip > 0 then
-						if unloadedVal >= newCost then
-							newClip = math.min(newMaxClip, math.floor(unloadedVal / newCost))
-						elseif totalAvail >= newCost then
-							newClip = 1
-						end
-					end
-					local newReserve = math.max(0, totalAvail - (newClip * newCost))
-					self:SetClip1(newClip)
-					owner:SetAmmo(newReserve, self.Primary.Ammo)
-				end
+				THE_THING.SwapWeaponAmmoPool(self, owner, oldAmmo, newAmmo, newMaxClip, self:IsInfiniteAmmo())
+			else
+				self.Primary.Ammo = newAmmo
 			end
 			self:SetPumpAnimStart(now)
 			self:SendWeaponAnim(ACT_SHOTGUN_PUMP)

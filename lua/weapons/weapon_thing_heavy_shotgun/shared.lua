@@ -20,7 +20,7 @@ SWEP.DrawCrosshair = true
 SWEP.Primary.ClipSize = 4
 SWEP.Primary.DefaultClip = 12
 SWEP.Primary.Automatic = false
-SWEP.Primary.Ammo = "Buckshot"
+SWEP.Primary.Ammo = "thing_4g_buck"
 
 SWEP.Secondary.ClipSize = -1
 SWEP.Secondary.DefaultClip = -1

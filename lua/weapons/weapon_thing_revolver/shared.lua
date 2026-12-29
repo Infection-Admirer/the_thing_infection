@@ -16,7 +16,7 @@ SWEP.DrawCrosshair = true
 SWEP.Primary.ClipSize = 6
 SWEP.Primary.DefaultClip = 18
 SWEP.Primary.Automatic = false
-SWEP.Primary.Ammo = "357"
+SWEP.Primary.Ammo = "thing_357_magnum"
 
 SWEP.Secondary.ClipSize = -1
 SWEP.Secondary.DefaultClip = -1
@@ -38,6 +38,7 @@ SWEP.AmmoModes = {
 	{
 		id = 1,
 		name = ".357 Magnum",
+		ammoType = "thing_357_magnum",
 		color = Color(235, 195, 95),
 		pellets = 1,
 		dmg = 44,
@@ -49,7 +50,7 @@ SWEP.AmmoModes = {
 		reloadDelayMult = 1.0,
 		switchTimeMult = 0.90,
 		adsSpeedMult = 1.05,
-		spreadHip = 0.022,
+		spreadHip = 0.024,
 		spreadADS = 0.004,
 		maxRange = 4096,
 		tracer = nil,
@@ -58,82 +59,86 @@ SWEP.AmmoModes = {
 	{
 		id = 2,
 		name = "Hollow Point",
+		ammoType = "thing_357_hp",
 		color = Color(240, 110, 95),
 		pellets = 1,
 		dmg = 58,
 		force = 20,
 		clipCap = 6,
 		reserveCost = 1,
-		fireDelay = 0.54,
-		recoilMult = 1.22,
-		reloadDelayMult = 1.05,
+		fireDelay = 0.56,
+		recoilMult = 1.28,
+		reloadDelayMult = 1.10,
 		switchTimeMult = 1.0,
-		adsSpeedMult = 1.0,
-		spreadHip = 0.028,
-		spreadADS = 0.006,
-		maxRange = 1400,
+		adsSpeedMult = 0.98,
+		spreadHip = 0.032,
+		spreadADS = 0.008,
+		maxRange = 1100,
 		tracer = nil,
-		hudNote = "HIGH FLESH / SHORT",
+		hudNote = "HIGH FLESH / WEAK VS ARMOR",
 	},
 	{
 		id = 3,
 		name = "Incendiary",
+		ammoType = "thing_357_inc",
 		color = Color(255, 148, 42),
 		pellets = 1,
-		dmg = 36,
-		force = 12,
+		dmg = 28,
+		force = 10,
 		clipCap = 4,
-		reserveCost = 2,
-		fireDelay = 0.62,
-		recoilMult = 1.28,
-		reloadDelayMult = 1.25,
-		switchTimeMult = 1.20,
-		adsSpeedMult = 0.90,
-		spreadHip = 0.032,
-		spreadADS = 0.010,
-		maxRange = 1200,
+		reserveCost = 1,
+		fireDelay = 0.68,
+		recoilMult = 1.42,
+		reloadDelayMult = 1.32,
+		switchTimeMult = 1.24,
+		adsSpeedMult = 0.86,
+		spreadHip = 0.038,
+		spreadADS = 0.014,
+		maxRange = 950,
 		tracer = "AirboatGunTracer",
-		hudNote = "FIRE KILL / HOT",
+		hudNote = "FIRE KILL / SCARCE",
 	},
 	{
 		id = 4,
 		name = "Armor-Piercing",
+		ammoType = "thing_357_ap",
 		color = Color(125, 215, 255),
 		pellets = 1,
-		dmg = 48,
+		dmg = 42,
 		force = 22,
 		clipCap = 5,
-		reserveCost = 2,
-		fireDelay = 0.58,
-		recoilMult = 1.38,
-		reloadDelayMult = 1.20,
-		switchTimeMult = 1.15,
-		adsSpeedMult = 0.92,
-		spreadHip = 0.030,
+		reserveCost = 1,
+		fireDelay = 0.62,
+		recoilMult = 1.48,
+		reloadDelayMult = 1.24,
+		switchTimeMult = 1.18,
+		adsSpeedMult = 0.90,
+		spreadHip = 0.036,
 		spreadADS = 0.002,
 		maxRange = 4096,
 		tracer = "Tracer",
-		hudNote = "PIERCES RESIST / ADS",
+		hudNote = "PIERCES RESIST / HIGH KICK",
 	},
 	{
 		id = 5,
 		name = "Ratshot",
+		ammoType = "thing_357_ratshot",
 		color = Color(175, 235, 130),
 		pellets = 6,
-		dmg = 9,
-		force = 5,
+		dmg = 8,
+		force = 4,
 		clipCap = 6,
 		reserveCost = 1,
-		fireDelay = 0.38,
-		recoilMult = 0.78,
-		reloadDelayMult = 0.92,
+		fireDelay = 0.40,
+		recoilMult = 0.80,
+		reloadDelayMult = 0.95,
 		switchTimeMult = 0.90,
 		adsSpeedMult = 1.12,
-		spreadHip = 0.082,
-		spreadADS = 0.052,
-		maxRange = 380,
+		spreadHip = 0.092,
+		spreadADS = 0.058,
+		maxRange = 340,
 		tracer = nil,
-		hudNote = "CQC SWARM / 380u",
+		hudNote = "CQC SWARM / 340u",
 	},
 }
 
@@ -149,6 +154,7 @@ function SWEP:SetupDataTables()
 	self:NetworkVar("Float", 2, "SwitchEnd")
 	self:NetworkVar("Int", 0, "AmmoMode")
 	self:NetworkVar("Int", 1, "PendingAmmoMode")
+	self:NetworkVar("String", 0, "ActiveAmmoName")
 end
 
 function SWEP:GetAmmoSpecById(idx)
@@ -185,6 +191,8 @@ function SWEP:Initialize()
 	self:SetSwitchEnd(0)
 	self:SetAmmoMode(1)
 	self:SetPendingAmmoMode(0)
+	self:SetActiveAmmoName("thing_357_magnum")
+	self.Primary.Ammo = "thing_357_magnum"
 	self.ADSBlend = 0
 	self.NextAmmoSwitch = 0
 	self.NextSwitchFoley = 0
@@ -582,36 +590,19 @@ function SWEP:Think()
 	local switchEnd = self:GetSwitchEnd()
 	if switchEnd > 0 and self:GetPendingAmmoMode() > 0 then
 		if now >= switchEnd then
-			local oldMode = self:GetAmmoMode()
+			local oldSpec = self:GetActiveAmmoSpec()
 			local targetMode = self:GetPendingAmmoMode()
+			local newSpec = self:GetAmmoSpecById(targetMode)
 			self:SetAmmoMode(targetMode)
 			self:SetPendingAmmoMode(0)
 			self:SetSwitchStart(0)
 			self:SetSwitchEnd(0)
 			if SERVER then
 				local newMaxClip = self:GetMaxClipForMode(targetMode)
-				if self:IsInfiniteAmmo() then
-					self:SetClip1(newMaxClip)
-				else
-					local oldClip = math.max(0, self:Clip1())
-					local oldCost = self:GetReserveCostForMode(oldMode)
-					local newCost = self:GetReserveCostForMode(targetMode)
-					local reserve = math.max(0, owner:GetAmmoCount(self.Primary.Ammo))
-					local unloadedVal = oldClip * oldCost
-					local totalAvail = reserve + unloadedVal
-					local newClip = 0
-					if oldClip > 0 then
-						if unloadedVal >= newCost then
-							newClip = math.min(newMaxClip, math.floor(unloadedVal / newCost))
-						elseif totalAvail >= newCost then
-							newClip = 1
-						end
-					end
-					local newReserve = math.max(0, totalAvail - (newClip * newCost))
-					self:SetClip1(newClip)
-					owner:SetAmmo(newReserve, self.Primary.Ammo)
-				end
+				THE_THING.SwapWeaponAmmoPool(self, owner, oldSpec.ammoType, newSpec.ammoType, newMaxClip, self:IsInfiniteAmmo())
 				self:EmitSound("weapons/357/357_spin1.wav", 72, math.random(96, 104), 0.88)
+			else
+				self.Primary.Ammo = newSpec.ammoType
 			end
 			self:SendWeaponAnim(ACT_VM_IDLE)
 			self:SetNextPrimaryFire(now + 0.16)

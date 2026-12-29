@@ -1,0 +1,312 @@
+AddCSLuaFile()
+
+SWEP.PrintName = "Dual 9mm Semi-Auto Pistols"
+SWEP.Author = "Outpost 31"
+SWEP.Instructions = "LMB: Fire LEFT Pistol | RMB: Fire RIGHT Pistol | NO ADS / Reduced Accuracy | B / E+R: Ammo | R: Reload"
+SWEP.Category = "The Thing"
+SWEP.Spawnable = true
+SWEP.AdminOnly = false
+
+SWEP.Slot = 1
+SWEP.SlotPos = 3
+SWEP.Weight = 6
+SWEP.DrawAmmo = true
+SWEP.DrawCrosshair = true
+
+SWEP.Primary.ClipSize = 15   -- Left gun
+SWEP.Primary.DefaultClip = 60
+SWEP.Primary.Automatic = false
+SWEP.Primary.Ammo = "thing_9mm_fmj"
+
+SWEP.Secondary.ClipSize = 15 -- Right gun
+SWEP.Secondary.DefaultClip = -1
+SWEP.Secondary.Automatic = false
+SWEP.Secondary.Ammo = "none"
+
+SWEP.ViewModel = Model("models/weapons/v_pistol.mdl")
+SWEP.WorldModel = Model("models/weapons/w_pistol.mdl")
+SWEP.UseHands = false
+
+SWEP.IsThingMultiAmmo = true
+SWEP.WeaponLabel = "DUAL 9MM"
+SWEP.SingleClipCap = 15
+SWEP.FireSound = "weapons/pistol/pistol_fire2.wav"
+SWEP.ReloadSound = "weapons/pistol/pistol_reload1.wav"
+SWEP.FirePitch = 100
+SWEP.SpreadBase = 0.064 -- Noticeably wider hipfire accuracy than single pistol!
+SWEP.DualRecoil = 2.4
+SWEP.ReloadDuration = 2.15
+SWEP.AmmoSwitchTime = 2.0
+
+SWEP.AmmoModes = {
+	{ id = 1, name = "FMJ",          ammoType = "thing_9mm_fmj", color = Color(235, 195, 95),  dmg = 18, clipCap = 15, fireDelay = 0.16, recoil = 1.0,  maxRange = 2800 },
+	{ id = 2, name = "Hollow Point", ammoType = "thing_9mm_hp",  color = Color(240, 110, 95),  dmg = 24, clipCap = 15, fireDelay = 0.19, recoil = 1.25, maxRange = 760  },
+	{ id = 3, name = "Armor-Pierce", ammoType = "thing_9mm_ap",  color = Color(125, 215, 255), dmg = 16, clipCap = 13, fireDelay = 0.18, recoil = 1.35, maxRange = 3000 },
+	{ id = 4, name = "Incendiary",   ammoType = "thing_9mm_inc", color = Color(255, 148, 42),  dmg = 13, clipCap = 8,  fireDelay = 0.24, recoil = 1.45, maxRange = 720  },
+}
+
+function SWEP:SetupDataTables()
+	self:NetworkVar("Bool", 0, "Reloading")
+	self:NetworkVar("Float", 0, "ReloadEnd")
+	self:NetworkVar("Float", 1, "SwitchStart")
+	self:NetworkVar("Float", 2, "SwitchEnd")
+	self:NetworkVar("Float", 3, "LeftKickTime")
+	self:NetworkVar("Float", 4, "RightKickTime")
+	self:NetworkVar("Int", 0, "AmmoMode")
+	self:NetworkVar("Int", 1, "PendingAmmoMode")
+	self:NetworkVar("String", 0, "ActiveAmmoName")
+end
+
+function SWEP:GetAmmoSpec(idx) return self.AmmoModes[math.Clamp(idx or 1, 1, #self.AmmoModes)] or self.AmmoModes[1] end
+function SWEP:GetActiveAmmoSpec() return self:GetAmmoSpec(self:GetAmmoMode()) end
+function SWEP:IsSwitchingAmmo() return self:GetSwitchEnd() > CurTime() and self:GetPendingAmmoMode() > 0 end
+function SWEP:IsInfiniteAmmo() return THE_THING and THE_THING.CVars and THE_THING.CVars.InfiniteAmmo and THE_THING.CVars.InfiniteAmmo:GetBool() end
+
+function SWEP:Initialize()
+	self:SetHoldType("duel")
+	self:SetAmmoMode(1)
+	self:SetPendingAmmoMode(0)
+	self:SetActiveAmmoName(self.AmmoModes[1].ammoType)
+	self.Primary.Ammo = self.AmmoModes[1].ammoType
+	self:SetClip1(self.AmmoModes[1].clipCap)
+	self:SetClip2(self.AmmoModes[1].clipCap)
+end
+
+function SWEP:Deploy()
+	self:SetHoldType("duel")
+	self:SetReloading(false)
+	self:SetSwitchEnd(0)
+	self:SetPendingAmmoMode(0)
+	self:SetNextPrimaryFire(CurTime() + 0.45)
+	self:SetNextSecondaryFire(CurTime() + 0.45)
+	return true
+end
+
+function SWEP:Holster()
+	self:SetReloading(false)
+	self:SetSwitchEnd(0)
+	return true
+end
+
+function SWEP:CycleAmmoMode(owner)
+	if not IsValid(owner) or not owner:IsPlayer() or CurTime() < (self.NextAmmoSwitch or 0) then return end
+	self.NextAmmoSwitch = CurTime() + 0.25
+	local nextIdx = ((self:IsSwitchingAmmo() and self:GetPendingAmmoMode() or self:GetAmmoMode()) % #self.AmmoModes) + 1
+	local dur = self.AmmoSwitchTime or 2.0
+	self:SetPendingAmmoMode(nextIdx)
+	self:SetSwitchStart(CurTime())
+	self:SetSwitchEnd(CurTime() + dur)
+	self:SetReloading(false)
+	self:SetNextPrimaryFire(CurTime() + dur + 0.08)
+	self:SetNextSecondaryFire(CurTime() + dur + 0.08)
+	if SERVER then self:EmitSound(self.ReloadSound, 70, 96, 0.85) end
+end
+
+function SWEP:FireDualGun(side) -- side: "left" or "right"
+	if self:IsSwitchingAmmo() or self:GetReloading() then return end
+	local owner = self:GetOwner()
+	if not IsValid(owner) or not owner:IsPlayer() then return end
+	local spec = self:GetActiveAmmoSpec()
+	local isLeft = (side == "left")
+	local clip = isLeft and self:Clip1() or self:Clip2()
+
+	if clip <= 0 then
+		if self:IsInfiniteAmmo() then
+			if isLeft then self:SetClip1(spec.clipCap) else self:SetClip2(spec.clipCap) end
+		else
+			self:EmitSound("weapons/clipempty_pistol.wav", 68, 100)
+			if isLeft then self:SetNextPrimaryFire(CurTime() + 0.3) else self:SetNextSecondaryFire(CurTime() + 0.3) end
+			return
+		end
+	end
+
+	if not self:IsInfiniteAmmo() then
+		if isLeft then self:SetClip1(math.max(0, self:Clip1() - 1)) else self:SetClip2(math.max(0, self:Clip2() - 1)) end
+	end
+
+	if isLeft then
+		self:SetNextPrimaryFire(CurTime() + spec.fireDelay)
+		self:SetLeftKickTime(CurTime())
+	else
+		self:SetNextSecondaryFire(CurTime() + spec.fireDelay)
+		self:SetRightKickTime(CurTime())
+	end
+
+	local modeId = spec.id
+	local src = owner:GetShootPos() + owner:GetRight() * (isLeft and -8 or 8) - owner:GetUp() * 3
+	local spread = self.SpreadBase * (spec.recoil or 1.0)
+	local isInc = (self.IsRevolverDual and modeId == 3) or (not self.IsRevolverDual and modeId == 4)
+	local isAP  = (self.IsRevolverDual and modeId == 4) or (not self.IsRevolverDual and modeId == 3)
+	local pellets = (self.IsRevolverDual and modeId == 5) and 6 or 1
+
+	owner:FireBullets({
+		Num = pellets,
+		Src = src,
+		Dir = owner:GetAimVector(),
+		Spread = Vector(spread, spread, 0),
+		Distance = spec.maxRange,
+		Tracer = 1,
+		TracerName = isInc and "AirboatGunTracer" or (isAP and "Tracer" or nil),
+		Force = self.IsRevolverDual and 13 or 8,
+		Damage = spec.dmg,
+		Attacker = owner,
+		Inflictor = self,
+		Callback = function(atk, tr, dmginfo)
+			if not SERVER or not tr.Hit or not IsValid(tr.Entity) then return end
+			local ent = tr.Entity
+			if modeId == 2 and (ent:GetClass() == "npc_combine_s" or (THE_THING.HasHazmat and THE_THING.HasHazmat(ent))) then
+				dmginfo:ScaleDamage(0.55)
+			elseif isAP and THE_THING.IsThingMonster and THE_THING.IsThingMonster(ent) then
+				dmginfo:ScaleDamage(1.18)
+			elseif isInc then
+				dmginfo:SetDamageType(bit.bor(DMG_BULLET, DMG_BURN))
+				if ent.Ignite then ent:Ignite(4.5) end
+			end
+		end,
+	})
+	self:EmitSound(self.FireSound, 88, math.random(self.FirePitch - 5, self.FirePitch + 5), 0.94)
+	owner:SetAnimation(PLAYER_ATTACK1)
+	owner:ViewPunch(Angle(-self.DualRecoil * spec.recoil, (isLeft and -1 or 1) * math.Rand(0.8, 1.8) * spec.recoil, 0))
+end
+
+function SWEP:PrimaryAttack()   self:FireDualGun("left")  end
+function SWEP:SecondaryAttack() self:FireDualGun("right") end
+
+function SWEP:Reload()
+	local owner = self:GetOwner()
+	if not IsValid(owner) or not owner:IsPlayer() then return end
+	if owner:KeyDown(IN_USE) then self:CycleAmmoMode(owner) return end
+	if self:GetReloading() or self:IsSwitchingAmmo() then return end
+	local spec = self:GetActiveAmmoSpec()
+	if self:Clip1() >= spec.clipCap and self:Clip2() >= spec.clipCap then return end
+	if not self:IsInfiniteAmmo() and owner:GetAmmoCount(self.Primary.Ammo) <= 0 then return end
+	self:SetReloading(true)
+	self:SetReloadEnd(CurTime() + (self.ReloadDuration or 2.15))
+	self:SetNextPrimaryFire(CurTime() + (self.ReloadDuration or 2.15) + 0.05)
+	self:SetNextSecondaryFire(CurTime() + (self.ReloadDuration or 2.15) + 0.05)
+	if SERVER then self:EmitSound(self.ReloadSound, 72, 98, 0.85) end
+end
+
+function SWEP:Think()
+	local owner = self:GetOwner()
+	if not IsValid(owner) or not owner:IsPlayer() then return end
+	local now = CurTime()
+	if self:GetSwitchEnd() > 0 and self:GetPendingAmmoMode() > 0 and now >= self:GetSwitchEnd() then
+		local oldSpec = self:GetActiveAmmoSpec()
+		local newMode = self:GetPendingAmmoMode()
+		local newSpec = self:GetAmmoSpec(newMode)
+		self:SetAmmoMode(newMode)
+		self:SetPendingAmmoMode(0)
+		self:SetSwitchEnd(0)
+		if SERVER then
+			local oldTotal = math.max(0, self:Clip1()) + math.max(0, self:Clip2())
+			if not self:IsInfiniteAmmo() and oldTotal > 0 then
+				local def = THE_THING.AmmoTypes[oldSpec.ammoType]
+				owner:SetAmmo(math.min(def and def.maxcarry or 999, owner:GetAmmoCount(oldSpec.ammoType) + oldTotal), oldSpec.ammoType)
+			end
+			self.Primary.Ammo = newSpec.ammoType
+			self:SetActiveAmmoName(newSpec.ammoType)
+			if self:IsInfiniteAmmo() then
+				self:SetClip1(newSpec.clipCap)
+				self:SetClip2(newSpec.clipCap)
+			else
+				local avail = owner:GetAmmoCount(newSpec.ammoType)
+				local loadL = math.min(newSpec.clipCap, avail)
+				local loadR = math.min(newSpec.clipCap, math.max(0, avail - loadL))
+				self:SetClip1(loadL)
+				self:SetClip2(loadR)
+				owner:RemoveAmmo(loadL + loadR, newSpec.ammoType)
+			end
+		else
+			self.Primary.Ammo = newSpec.ammoType
+		end
+		return
+	end
+	if self:GetReloading() and now >= self:GetReloadEnd() then
+		self:SetReloading(false)
+		local spec = self:GetActiveAmmoSpec()
+		if self:IsInfiniteAmmo() then
+			self:SetClip1(spec.clipCap)
+			self:SetClip2(spec.clipCap)
+		elseif SERVER then
+			local needL = math.max(0, spec.clipCap - self:Clip1())
+			local loadL = math.min(needL, owner:GetAmmoCount(self.Primary.Ammo))
+			self:SetClip1(self:Clip1() + loadL)
+			owner:RemoveAmmo(loadL, self.Primary.Ammo)
+			local needR = math.max(0, spec.clipCap - self:Clip2())
+			local loadR = math.min(needR, owner:GetAmmoCount(self.Primary.Ammo))
+			self:SetClip2(self:Clip2() + loadR)
+			owner:RemoveAmmo(loadR, self.Primary.Ammo)
+		end
+	end
+end
+
+if CLIENT then
+	function SWEP:PreDrawViewModel() render.SetBlend(0) end
+	function SWEP:ViewModelDrawn()
+		render.SetBlend(1)
+		local ply = LocalPlayer()
+		if not IsValid(ply) then return end
+		if not IsValid(self.DualL) then
+			self.DualL = ClientsideModel(self.WorldModel, RENDERGROUP_OPAQUE)
+			if IsValid(self.DualL) then self.DualL:SetNoDraw(true) end
+		end
+		if not IsValid(self.DualR) then
+			self.DualR = ClientsideModel(self.WorldModel, RENDERGROUP_OPAQUE)
+			if IsValid(self.DualR) then self.DualR:SetNoDraw(true) end
+		end
+		local eyePos, eyeAng = ply:EyePos(), ply:EyeAngles()
+		local lAge, rAge = CurTime() - self:GetLeftKickTime(), CurTime() - self:GetRightKickTime()
+		local lKick = (lAge >= 0 and lAge < 0.14) and math.sin((1 - lAge / 0.14) * math.pi * 0.5) or 0
+		local rKick = (rAge >= 0 and rAge < 0.14) and math.sin((1 - rAge / 0.14) * math.pi * 0.5) or 0
+
+		if IsValid(self.DualL) then
+			local lPos = eyePos + eyeAng:Forward() * (20 - lKick * 2.5) - eyeAng:Right() * 8.5 - eyeAng:Up() * (5.5 - lKick * 1.2)
+			local lAng = Angle(eyeAng.p - lKick * 14, eyeAng.y, eyeAng.r)
+			self.DualL:SetRenderOrigin(lPos); self.DualL:SetRenderAngles(lAng); self.DualL:SetupBones(); self.DualL:DrawModel()
+		end
+		if IsValid(self.DualR) then
+			local rPos = eyePos + eyeAng:Forward() * (20 - rKick * 2.5) + eyeAng:Right() * 8.5 - eyeAng:Up() * (5.5 - rKick * 1.2)
+			local rAng = Angle(eyeAng.p - rKick * 14, eyeAng.y, eyeAng.r)
+			self.DualR:SetRenderOrigin(rPos); self.DualR:SetRenderAngles(rAng); self.DualR:SetupBones(); self.DualR:DrawModel()
+		end
+	end
+	function SWEP:DrawWorldModel()
+		self:DrawModel()
+		local owner = self:GetOwner()
+		if not IsValid(owner) then return end
+		local lb = owner:LookupBone("ValveBiped.Bip01_L_Hand")
+		if not lb then return end
+		if not IsValid(self.DualWorldL) then
+			self.DualWorldL = ClientsideModel(self.WorldModel, RENDERGROUP_OPAQUE)
+			if IsValid(self.DualWorldL) then self.DualWorldL:SetNoDraw(true) end
+		end
+		local pos, ang = owner:GetBonePosition(lb)
+		if IsValid(self.DualWorldL) and pos and ang then
+			self.DualWorldL:SetRenderOrigin(pos + ang:Forward() * 4 - ang:Up() * 1)
+			self.DualWorldL:SetRenderAngles(ang)
+			self.DualWorldL:SetupBones()
+			self.DualWorldL:DrawModel()
+		end
+	end
+	function SWEP:OnRemove()
+		render.SetBlend(1)
+		if IsValid(self.DualL) then self.DualL:Remove() end
+		if IsValid(self.DualR) then self.DualR:Remove() end
+		if IsValid(self.DualWorldL) then self.DualWorldL:Remove() end
+	end
+	function SWEP:DrawHUD()
+		if THE_THING.ClientCVars and THE_THING.ClientCVars.HideOverlays and THE_THING.ClientCVars.HideOverlays:GetBool() then return end
+		local spec = self:IsSwitchingAmmo() and self:GetAmmoSpec(self:GetPendingAmmoMode()) or self:GetActiveAmmoSpec()
+		local txt = string.format("%s • %s  |  L: %d  •  R: %d", self.WeaponLabel, string.upper(spec.name), self:Clip1(), self:Clip2())
+		local txt2 = "[LMB] Left  |  [RMB] Right  |  [B / E+R] Ammo  |  NO ADS"
+		surface.SetFont("DermaDefaultBold")
+		local tw = math.max(surface.GetTextSize(txt), surface.GetTextSize(txt2)) + 24
+		local bx, by = ScrW() - tw - 28, ScrH() - 168
+		draw.RoundedBox(5, bx, by, tw, 40, Color(12, 16, 20, 200))
+		surface.SetDrawColor(spec.color.r, spec.color.g, spec.color.b, 220)
+		surface.DrawRect(bx, by, 4, 40)
+		draw.SimpleText(txt, "DermaDefaultBold", bx + 11, by + 6, spec.color)
+		draw.SimpleText(txt2, "DermaDefaultBold", bx + 11, by + 22, Color(205, 210, 218))
+	end
+end

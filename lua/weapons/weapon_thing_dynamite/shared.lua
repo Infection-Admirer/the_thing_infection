@@ -9,9 +9,9 @@ SWEP.Spawnable = true
 SWEP.AdminOnly = false
 
 SWEP.Primary.ClipSize = -1
-SWEP.Primary.DefaultClip = 6
+SWEP.Primary.DefaultClip = 4
 SWEP.Primary.Automatic = false
-SWEP.Primary.Ammo = "Grenade"
+SWEP.Primary.Ammo = "thing_dynamite"
 
 SWEP.Secondary.ClipSize = -1
 SWEP.Secondary.DefaultClip = -1

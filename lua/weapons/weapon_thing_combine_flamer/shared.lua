@@ -9,9 +9,9 @@ SWEP.Spawnable = true
 SWEP.AdminOnly = false
 
 SWEP.Primary.ClipSize = 120
-SWEP.Primary.DefaultClip = 240
+SWEP.Primary.DefaultClip = 200
 SWEP.Primary.Automatic = true
-SWEP.Primary.Ammo = "AR2"
+SWEP.Primary.Ammo = "thing_plasma_fuel"
 
 SWEP.Secondary.ClipSize = -1
 SWEP.Secondary.DefaultClip = -1

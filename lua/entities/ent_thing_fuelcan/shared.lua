@@ -30,17 +30,23 @@ if SERVER then
 		if not IsValid(activator) or not activator:IsPlayer() then return end
 
 		local wep = activator:GetWeapon("weapon_thing_flamethrower")
-		if IsValid(wep) then
+		local cwep = activator:GetWeapon("weapon_thing_combine_flamer")
+		if IsValid(wep) or IsValid(cwep) then
 			if self.Detonated then return end
 			self.Detonated = true
-			local curReserve = activator:GetAmmoCount(wep:GetPrimaryAmmoType())
-			activator:SetAmmo(math.min(curReserve + 100, 300), wep:GetPrimaryAmmoType())
-			wep:SetClip1(wep:GetMaxClip1())
+			if IsValid(wep) then
+				THE_THING.GiveCustomAmmo(activator, "thing_napalm", 100)
+				wep:SetClip1(wep:GetMaxClip1())
+			end
+			if IsValid(cwep) then
+				THE_THING.GiveCustomAmmo(activator, "thing_plasma_fuel", 90)
+				cwep:SetClip1(cwep:GetMaxClip1())
+			end
 			activator:EmitSound("items/ammo_pickup.wav", 75, 95)
-			activator:ChatPrint("[OUTPOST 31] M2 Flamethrower refueled (+100 Napalm).")
+			activator:ChatPrint("[OUTPOST 31] Flamethrower tank refueled.")
 			self:Remove()
 		else
-			activator:ChatPrint("[OUTPOST 31] Equip the M2 Flamethrower to refuel, or shoot this canister to detonate!")
+			activator:ChatPrint("[OUTPOST 31] Equip a Flamethrower to refuel, or shoot this canister to detonate!")
 		end
 	end
 
