@@ -7,6 +7,10 @@ ENT.Author = "Outpost 31"
 ENT.Category = "The Thing"
 ENT.Spawnable = false
 
+function ENT:SetupDataTables()
+	self:NetworkVar("Bool", 0, "IsPlasma")
+end
+
 if SERVER then
 	function ENT:Initialize()
 		self:SetModel("models/hunter/blocks/cube025x025x025.mdl")
@@ -33,9 +37,10 @@ if SERVER then
 				if IsValid(ent) and (ent:IsNPC() or ent:IsPlayer() or THE_THING.IsThingMonster(ent) or ent:GetClass() == "prop_ragdoll") then
 					local skipFriendlyFlame = ent:IsNPC() and (ent == attacker or (ent.ThingSpecialistRole == "combine_flameteam" and IsValid(attacker) and attacker.ThingSpecialistRole == "combine_flameteam"))
 					if not skipFriendlyFlame then
+						local isPlasma = self:GetIsPlasma()
 						local dmg = DamageInfo()
-						dmg:SetDamage(9)
-						dmg:SetDamageType(DMG_BURN)
+						dmg:SetDamage(isPlasma and 11 or 9)
+						dmg:SetDamageType(isPlasma and bit.bor(DMG_BURN, DMG_PLASMA) or DMG_BURN)
 						dmg:SetAttacker(attacker)
 						dmg:SetInflictor(self)
 						dmg:SetDamagePosition(ent:WorldSpaceCenter())
@@ -61,33 +66,68 @@ if CLIENT then
 
 	function ENT:Think()
 		local pos = self:GetPos()
+		local isPlasma = self:GetIsPlasma()
 
-		-- Warm flickering fire light
+		-- Warm flickering napalm light or electric cyan plasma light
 		local dlight = DynamicLight(self:EntIndex())
 		if dlight then
 			dlight.pos = pos + Vector(0, 0, 18)
-			dlight.r = 255
-			dlight.g = math.random(115, 155)
-			dlight.b = 30
-			dlight.brightness = 2.2
+			if isPlasma then
+				dlight.r = 95
+				dlight.g = math.random(195, 230)
+				dlight.b = 255
+			else
+				dlight.r = 255
+				dlight.g = math.random(115, 155)
+				dlight.b = 30
+			end
+			dlight.brightness = isPlasma and 2.5 or 2.2
 			dlight.Decay = 600
-			dlight.Size = 185
+			dlight.Size = 195
 			dlight.DieTime = CurTime() + 0.15
 		end
 
 		if self.Emitter and CurTime() >= self.NextPuff then
-			self.NextPuff = CurTime() + 0.06
+			self.NextPuff = CurTime() + 0.055
+			self.Emitter:SetPos(pos)
 			for i = 1, 2 do
 				local p = self.Emitter:Add("particles/flamelet" .. math.random(1, 5), pos + Vector(math.Rand(-26, 26), math.Rand(-26, 26), 4))
 				if p then
-					p:SetVelocity(Vector(math.Rand(-22, 22), math.Rand(-22, 22), math.Rand(55, 110)))
+					p:SetVelocity(Vector(math.Rand(-22, 22), math.Rand(-22, 22), math.Rand(60, 120)))
 					p:SetDieTime(math.Rand(0.35, 0.65))
-					p:SetStartAlpha(230)
+					p:SetStartAlpha(235)
 					p:SetEndAlpha(0)
 					p:SetStartSize(math.Rand(14, 24))
 					p:SetEndSize(math.Rand(4, 10))
 					p:SetRoll(math.Rand(-180, 180))
-					p:SetColor(255, math.random(120, 185), 40)
+					if isPlasma then
+						if i == 1 then
+							p:SetColor(110, 225, 255)
+						else
+							p:SetColor(235, 248, 255)
+						end
+					else
+						p:SetColor(255, math.random(115, 185), 35)
+					end
+				end
+			end
+			-- Rising embers (napalm) or electric blue sparks (plasma)
+			if math.Rand(0, 1) < 0.45 then
+				local sp = self.Emitter:Add("effects/spark", pos + Vector(math.Rand(-22, 22), math.Rand(-22, 22), 8))
+				if sp then
+					sp:SetVelocity(Vector(math.Rand(-32, 32), math.Rand(-32, 32), math.Rand(85, 165)))
+					sp:SetDieTime(math.Rand(0.28, 0.55))
+					sp:SetStartAlpha(245)
+					sp:SetEndAlpha(0)
+					sp:SetStartSize(2.0)
+					sp:SetEndSize(0.4)
+					sp:SetStartLength(7)
+					sp:SetEndLength(2)
+					if isPlasma then
+						sp:SetColor(145, 235, 255)
+					else
+						sp:SetColor(255, 195, 75)
+					end
 				end
 			end
 		end

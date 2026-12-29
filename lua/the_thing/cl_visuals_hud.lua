@@ -841,37 +841,96 @@ local function SpawnLiquidSplash(hitPos, hitNormal, isCombine)
 	end
 end
 
-function THE_THING.EmitLiquidFlameStream(emitter, origin, dir, ownerVel, style, intensity)
+function THE_THING.EmitFlameIgnitionBurst(emitter, origin, dir, isCombine)
+	if not emitter then return end
+	dir = dir:GetNormalized()
+	emitter:SetPos(origin)
+	for i = 1, 6 do
+		local p = emitter:Add("particles/flamelet" .. math.random(1, 5), origin + dir * math.Rand(2, 12))
+		if p then
+			local spread = (dir + VectorRand() * 0.22):GetNormalized()
+			p:SetVelocity(spread * math.Rand(220, 480))
+			p:SetDieTime(math.Rand(0.14, 0.26))
+			p:SetStartAlpha(255)
+			p:SetEndAlpha(0)
+			p:SetStartSize(math.Rand(6, 11))
+			p:SetEndSize(math.Rand(16, 26))
+			p:SetRoll(math.Rand(-180, 180))
+			if isCombine then
+				p:SetColor(165, 240, 255)
+			else
+				p:SetColor(255, 230, 125)
+			end
+		end
+	end
+end
+
+function THE_THING.EmitThermalVentFX(emitter, origin, rightVec, upVec)
+	if not emitter then return end
+	emitter:SetPos(origin)
+	for _, side in ipairs({ -1, 1 }) do
+		for i = 1, 2 do
+			local p = emitter:Add("particle/smokesprites_000" .. math.random(1, 9), origin + rightVec * (side * 4))
+			if p then
+				local vel = rightVec * (side * math.Rand(95, 165)) + upVec * math.Rand(35, 85) + VectorRand() * 18
+				p:SetVelocity(vel)
+				p:SetDieTime(math.Rand(0.28, 0.48))
+				p:SetStartAlpha(175)
+				p:SetEndAlpha(0)
+				p:SetStartSize(math.Rand(3, 5))
+				p:SetEndSize(math.Rand(14, 22))
+				p:SetRoll(math.Rand(-180, 180))
+				p:SetColor(165, 230, 255)
+			end
+		end
+	end
+end
+
+function THE_THING.EmitLiquidFlameStream(emitter, origin, dir, ownerVel, style, intensity, modeTag)
 	if not emitter then return end
 	dir = dir:GetNormalized()
 	ownerVel = ownerVel or vector_origin
 	intensity = intensity or 1.0
 	local isCombine = (style == "combine")
-	local speedMin = isCombine and 780 or 700
-	local speedMax = isCombine and 960 or 860
-	local dropletCount = (intensity >= 0.9) and 4 or 3
+	local isWide = (modeTag == "fan" or modeTag == "sweep")
+	local isLance = (modeTag == "lance")
+	local isDrench = (modeTag == "drench")
 
-	-- Layer A: Pressurized stretched liquid fuel droplets (tight curving napalm jet)
+	local speedMin = isLance and 1040 or (isWide and 520 or (isDrench and 540 or (isCombine and 820 or 720)))
+	local speedMax = isLance and 1260 or (isWide and 690 or (isDrench and 710 or (isCombine and 1020 or 900)))
+	local spreadCore = isLance and 0.012 or (isWide and 0.145 or (isDrench and 0.055 or 0.028))
+	local gravZ = isLance and -95 or (isDrench and -560 or (isCombine and -280 or -410))
+	local dropletCount = (isWide or intensity >= 0.95) and 5 or 4
+
+	-- Layer A: Superheated pressurized core droplets / plasma lance streaks
 	for i = 1, dropletCount do
 		local p = emitter:Add("particles/flamelet" .. math.random(1, 5), origin + dir * math.Rand(2, 10))
 		if p then
-			local vDir = (dir + VectorRand() * 0.028):GetNormalized()
+			local vDir = (dir + VectorRand() * spreadCore):GetNormalized()
 			p:SetVelocity(vDir * math.Rand(speedMin, speedMax) + ownerVel * 0.35)
-			p:SetDieTime(math.Rand(0.36, 0.54))
-			p:SetStartAlpha(245)
+			p:SetDieTime(isWide and math.Rand(0.28, 0.42) or math.Rand(0.36, 0.56))
+			p:SetStartAlpha(255)
 			p:SetEndAlpha(0)
-			p:SetStartSize(math.Rand(2.2, 3.8))
-			p:SetEndSize(math.Rand(5.5, 9.5))
-			p:SetStartLength(math.Rand(16, 26))
-			p:SetEndLength(math.Rand(32, 48))
+			p:SetStartSize(isWide and math.Rand(4.0, 6.2) or math.Rand(2.4, 4.2))
+			p:SetEndSize(isWide and math.Rand(15, 24) or math.Rand(6.5, 11.5))
+			p:SetStartLength(isLance and math.Rand(28, 42) or math.Rand(18, 28))
+			p:SetEndLength(isLance and math.Rand(54, 78) or math.Rand(34, 52))
 			p:SetRoll(math.Rand(-180, 180))
-			p:SetRollDelta(math.Rand(-3, 3))
-			p:SetAirResistance(32)
-			p:SetGravity(Vector(0, 0, isCombine and -340 or -440))
-			if isCombine and i <= 2 then
-				p:SetColor(150, 235, 255)
+			p:SetRollDelta(math.Rand(-4, 4))
+			p:SetAirResistance(isWide and 68 or 28)
+			p:SetGravity(Vector(0, 0, gravZ))
+			if isCombine then
+				if isLance or i <= 3 then
+					p:SetColor(155, 242, 255)
+				else
+					p:SetColor(255, 220, 125)
+				end
 			else
-				p:SetColor(255, math.random(215, 245), math.random(115, 165))
+				if i == 1 then
+					p:SetColor(255, 246, 195) -- White-hot nozzle core!
+				else
+					p:SetColor(255, math.random(175, 230), math.random(55, 110))
+				end
 			end
 			p:SetCollide(true)
 			p:SetBounce(0.18)
@@ -882,49 +941,74 @@ function THE_THING.EmitLiquidFlameStream(emitter, origin, dir, ownerVel, style, 
 		end
 	end
 
-	-- Layer B: Compact liquid flame sheath hugging the jet core
-	for i = 1, 2 do
-		local p = emitter:Add("particles/flamelet" .. math.random(1, 5), origin + dir * math.Rand(6, 16))
+	-- Layer B: Roaring outer flame sheath hugging the pressurized jet
+	local sheathCount = isWide and 3 or 2
+	for i = 1, sheathCount do
+		local p = emitter:Add("particles/flamelet" .. math.random(1, 5), origin + dir * math.Rand(6, 18))
 		if p then
-			local vDir = (dir + VectorRand() * 0.044):GetNormalized()
-			p:SetVelocity(vDir * math.Rand(580, 740) + ownerVel * 0.3)
-			p:SetDieTime(math.Rand(0.28, 0.44))
-			p:SetStartAlpha(215)
+			local vDir = (dir + VectorRand() * (spreadCore * 1.55 + 0.025)):GetNormalized()
+			p:SetVelocity(vDir * math.Rand(speedMin * 0.78, speedMax * 0.82) + ownerVel * 0.3)
+			p:SetDieTime(math.Rand(0.28, 0.46))
+			p:SetStartAlpha(225)
 			p:SetEndAlpha(0)
-			p:SetStartSize(math.Rand(3.5, 5.8))
-			p:SetEndSize(math.Rand(10, 17))
+			p:SetStartSize(isWide and math.Rand(6, 9) or math.Rand(4.0, 6.5))
+			p:SetEndSize(isWide and math.Rand(20, 30) or math.Rand(12, 20))
 			p:SetRoll(math.Rand(-180, 180))
-			p:SetRollDelta(math.Rand(-4, 4))
-			p:SetAirResistance(65)
-			p:SetGravity(Vector(0, 0, isCombine and -220 or -280))
+			p:SetRollDelta(math.Rand(-5, 5))
+			p:SetAirResistance(isWide and 88 or 62)
+			p:SetGravity(Vector(0, 0, isCombine and -180 or -240))
 			if isCombine and i == 1 then
-				p:SetColor(100, 210, 255)
+				p:SetColor(95, 210, 255)
+			elseif isCombine then
+				p:SetColor(255, 165, 55)
 			else
-				p:SetColor(255, math.random(105, 155), 22)
+				p:SetColor(255, math.random(85, 145), 18)
 			end
 			p:SetCollide(true)
 			p:SetBounce(0.1)
 		end
 	end
 
-	-- Layer C: Oily black diesel/napalm smoke trailing off the burning stream
-	if math.Rand(0, 1) < 0.65 then
-		local p = emitter:Add("particle/smokesprites_000" .. math.random(1, 9), origin + dir * math.Rand(32, 85))
+	-- Layer C: Hot flying napalm embers OR crackling electric plasma arc sparks!
+	if math.Rand(0, 1) < (isLance and 0.90 or 0.65) then
+		local sp = emitter:Add("effects/spark", origin + dir * math.Rand(10, 34))
+		if sp then
+			local vDir = (dir + VectorRand() * (spreadCore + 0.07)):GetNormalized()
+			sp:SetVelocity(vDir * math.Rand(speedMin * 0.85, speedMax * 1.1) + Vector(0, 0, 30))
+			sp:SetDieTime(math.Rand(0.22, 0.48))
+			sp:SetStartAlpha(255)
+			sp:SetEndAlpha(0)
+			sp:SetStartSize(2.2)
+			sp:SetEndSize(0.4)
+			sp:SetStartLength(isCombine and 14 or 8)
+			sp:SetEndLength(2)
+			sp:SetGravity(Vector(0, 0, isCombine and -80 or -220))
+			if isCombine then
+				sp:SetColor(165, 242, 255)
+			else
+				sp:SetColor(255, 205, 85)
+			end
+		end
+	end
+
+	-- Layer D: Oily black diesel/napalm smoke (M2) or ionized vapor (Combine)
+	if math.Rand(0, 1) < (isDrench and 0.85 or 0.62) then
+		local p = emitter:Add("particle/smokesprites_000" .. math.random(1, 9), origin + dir * math.Rand(32, 88))
 		if p then
-			p:SetVelocity(dir * math.Rand(240, 380) + VectorRand() * 24 + Vector(0, 0, 35))
-			p:SetDieTime(math.Rand(0.45, 0.78))
-			p:SetStartAlpha(isCombine and 65 or 95)
+			p:SetVelocity(dir * math.Rand(240, 390) + VectorRand() * 28 + Vector(0, 0, 42))
+			p:SetDieTime(math.Rand(0.46, 0.82))
+			p:SetStartAlpha(isCombine and 55 or 105)
 			p:SetEndAlpha(0)
-			p:SetStartSize(math.Rand(4, 7))
-			p:SetEndSize(math.Rand(16, 26))
+			p:SetStartSize(math.Rand(5, 8))
+			p:SetEndSize(math.Rand(18, 30))
 			p:SetRoll(math.Rand(-180, 180))
 			p:SetRollDelta(math.Rand(-2, 2))
 			p:SetAirResistance(95)
-			p:SetGravity(Vector(0, 0, 115))
+			p:SetGravity(Vector(0, 0, 120))
 			if isCombine then
-				p:SetColor(38, 42, 48)
+				p:SetColor(55, 78, 96)
 			else
-				p:SetColor(24, 22, 20)
+				p:SetColor(22, 20, 18)
 			end
 		end
 	end
@@ -1347,7 +1431,16 @@ hook.Add("PostDrawTranslucentRenderables", "TheThing_DrawLiquidFlameCores", func
 					local dir = owner.GetAimVector and owner:GetAimVector() or owner:GetForward()
 					local pos = wep.GetFlameMuzzlePos and wep:GetFlameMuzzlePos(owner) or ((owner.GetShootPos and owner:GetShootPos() or owner:EyePos()) + dir * 28)
 					local isComb = (cls == "weapon_thing_combine_flamer")
-					THE_THING.DrawLiquidFlameCore(pos, dir, isComb and 400 or 360, isComb and 26 or 38, isComb and "combine" or "napalm", owner)
+					local rng = isComb and 440 or 400
+					local drop = isComb and 24 or 36
+					if wep.GetActiveFlameMode then
+						local spec = wep:GetActiveFlameMode()
+						if spec then
+							rng = spec.range or rng
+							drop = spec.gravDrop or drop
+						end
+					end
+					THE_THING.DrawLiquidFlameCore(pos, dir, rng, drop, isComb and "combine" or "napalm", owner)
 				end
 			end
 		end
