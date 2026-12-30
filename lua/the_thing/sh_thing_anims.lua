@@ -13,6 +13,7 @@ THE_THING.ANIM_MERGING  = 3
 THE_THING.ANIM_SPLITTING = 4
 
 if CLIENT then
+	local PHASE_WRAP = math.pi * 200 -- exact even multiple of 2*pi for all variant multipliers (0.6, 0.7, 0.72, 0.85, 0.9, 1.1, 1.25, 1.45, 1.8)
 	local ZERO_ANG = Angle(0, 0, 0)
 	local ANIM_BONES = {
 		"ValveBiped.Bip01_Spine",
@@ -47,12 +48,52 @@ if CLIENT then
 
 		local vel = ent:GetVelocity()
 		local spd = Vector(vel.x, vel.y, 0):Length()
-		local runFrac = math.Clamp(spd / 260, 0, 1.35)
+		local rawRunFrac = math.Clamp(spd / 260, 0, 1.35)
+		local lastT = ent._ThingAnimLastTime
+		local dt = lastT and math.Clamp(now - lastT, 0, 0.1) or 0
+		ent._ThingAnimLastTime = now
+
+		local runFrac = ent._ThingAnimRunFrac
+		if runFrac == nil then
+			runFrac = rawRunFrac
+		elseif dt > 0 then
+			runFrac = runFrac + (rawRunFrac - runFrac) * math.Clamp(dt * 10, 0, 1)
+		end
+		ent._ThingAnimRunFrac = runFrac
+
 		local animState = ent.GetAnimState and ent:GetAnimState() or ent:GetNWInt("TheThing_AnimState", 0)
 		local lastAtk = ent:GetNWFloat("TheThing_LastAttackTime", 0)
 		local atkAge = now - lastAtk
 		local atkFrac = (atkAge >= 0 and atkAge < 0.62) and math.sin((atkAge / 0.62) * math.pi) or 0
 		local seed = (ent:EntIndex() * 1.73)
+
+		local t = ent._ThingAnimPhase
+		if t == nil then
+			t = seed
+		elseif dt > 0 then
+			t = (t + dt * (4.2 + runFrac * 3.4)) % PHASE_WRAP
+		end
+		ent._ThingAnimPhase = t
+
+		-- Violent bone convulsions & progressive limb stretching during transformation (single authoritative bone owner!)
+		if ent.GetTransformEnd and ent.GetTransformStart then
+			local endT = ent:GetTransformEnd()
+			local startT = ent:GetTransformStart()
+			if endT > now and endT > startT then
+				local growFrac = math.Clamp((now - startT) / (endT - startT), 0.08, 1.0)
+				local spasm = math.sin(now * 42 + seed)
+				local spasm2 = math.cos(now * 34 + seed * 1.3)
+				local headB = ent:LookupBone("ValveBiped.Bip01_Head1")
+				if headB and headB >= 0 then
+					ent:ManipulateBoneAngles(headB, Angle(spasm * 38, spasm2 * 30, 28 + spasm * 22))
+					ent:ManipulateBoneScale(headB, Vector(1 + growFrac * 0.22, 1 + growFrac * 0.34, 1 + growFrac * 0.18))
+				end
+				AddBoneAng(ent, "ValveBiped.Bip01_Spine2", Angle(spasm2 * 24, spasm * 18, spasm * 14))
+				AddBoneAng(ent, "ValveBiped.Bip01_L_UpperArm", Angle(-20 + spasm * 35, 22 + spasm2 * 25, spasm * 20))
+				AddBoneAng(ent, "ValveBiped.Bip01_R_UpperArm", Angle(20 - spasm * 35, -26 - spasm2 * 25, -spasm * 20))
+				return
+			end
+		end
 
 		-- Merging / Splitting writhing convulsion override
 		if animState == THE_THING.ANIM_MERGING or animState == THE_THING.ANIM_SPLITTING then
@@ -69,11 +110,9 @@ if CLIENT then
 			return
 		end
 
-		local t = now * (6.2 + runFrac * 5.2) + seed
-
 		if variant == "assimilator" then
 			-- Erratic jerking sprint (ValveBiped arms: L p<0 / R p>0 abduct gently outward, yaw<0 swings forward & bends elbow forward!)
-			local twitch = math.sin(t * 1.8) * math.cos(t * 0.7)
+			local twitch = math.sin(t * 1.35) * math.cos(t * 0.7)
 			AddBoneAng(ent, "ValveBiped.Bip01_Spine2", Angle(12 * runFrac + atkFrac * 20, twitch * 4.5 * runFrac, math.sin(t) * 4 * runFrac))
 			AddBoneAng(ent, "ValveBiped.Bip01_Head1",  Angle(12, -10, 10))
 			AddBoneAng(ent, "ValveBiped.Bip01_L_UpperArm", Angle(-7, -10 + math.sin(t) * 18 * runFrac - atkFrac * 42, 0))
@@ -107,7 +146,7 @@ if CLIENT then
 		elseif variant == "norris" then
 			-- Low predatory hunch-scuttle with natural forward-held twin scythe forearms + alternating slash
 			local alt = (math.floor(lastAtk * 3) % 2 == 0) and 1 or -1
-			local sc = math.sin(t * 1.45)
+			local sc = math.sin(t * 1.15)
 			AddBoneAng(ent, "ValveBiped.Bip01_Spine1", Angle(12 * runFrac + 5, sc * 3.5 * runFrac, 0))
 			AddBoneAng(ent, "ValveBiped.Bip01_Spine2", Angle(12 + atkFrac * 14, -sc * 3.5 * runFrac, -2))
 			AddBoneAng(ent, "ValveBiped.Bip01_Head1",  Angle(10, -8, 6))
@@ -143,6 +182,15 @@ if CLIENT then
 			-- Custom amalgam_thing_v4.mdl carries its own native bone animations; keep overlay subtle
 			local sw = math.sin(t * 0.85)
 			AddBoneAng(ent, "ValveBiped.Bip01_Spine2", Angle(6 + atkFrac * 14, sw * 3 * runFrac, sw * 2 * runFrac))
+		end
+
+		-- Hunched stealth / crouched duct-crawl posture applied cleanly in one place
+		local isVenting = ent:GetNWBool("TheThing_VentCrawling", false)
+		local isSneaking = ent:GetNWBool("TheThing_Sneaking", false)
+		if isVenting or isSneaking then
+			local pitch = isVenting and 42 or 20
+			local sway = math.sin(t * (isVenting and 1.1 or 0.6)) * (isVenting and 5 or 2.5)
+			AddBoneAng(ent, "ValveBiped.Bip01_Spine2", Angle(pitch, sway, 0))
 		end
 	end
 end

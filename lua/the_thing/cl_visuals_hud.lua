@@ -349,21 +349,10 @@ local function DrawCreatureHorror(ent, variant, now)
 	local up = ang:Up()
 	local seedBase = ent:EntIndex() * 1.37
 
-	-- Compute live transformation animation progress (0 -> 1 over 2s)
+	-- Compute live transformation animation progress (0 -> 1 over 2s) for prop scaling only;
+	-- all live ValveBiped bone manipulation (run/attack/merge/split/sneak/vent/transform) is owned exclusively by sh_thing_anims.lua!
 	local growFrac = 1.0
 	local isTransforming = false
-	local isSneaking = ent:GetNWBool("TheThing_Sneaking", false)
-	local isVenting = ent:GetNWBool("TheThing_VentCrawling", false)
-
-	if isVenting or isSneaking then
-		-- Hunched stealth / crouched duct-crawl posture (arm animation owned exclusively by sh_thing_anims.lua!)
-		local spineB = ent:LookupBone("ValveBiped.Bip01_Spine2")
-		if spineB and spineB >= 0 then
-			local pitch = isVenting and 42 or 20
-			local sway = math.sin(now * (isVenting and 10 or 5) + seedBase) * (isVenting and 8 or 4)
-			ent:ManipulateBoneAngles(spineB, Angle(pitch, sway, 0))
-		end
-	end
 
 	if ent.GetTransformEnd and ent.GetTransformStart then
 		local endT = ent:GetTransformEnd()
@@ -371,27 +360,6 @@ local function DrawCreatureHorror(ent, variant, now)
 		if endT > now and endT > startT then
 			isTransforming = true
 			growFrac = math.Clamp((now - startT) / (endT - startT), 0.08, 1.0)
-
-			-- Violent bone convulsions & progressive limb stretching during transformation!
-			local spasm = math.sin(now * 42 + seedBase)
-			local spasm2 = math.cos(now * 34 + seedBase * 1.3)
-			local headB = ent:LookupBone("ValveBiped.Bip01_Head1")
-			if headB and headB >= 0 then
-				ent:ManipulateBoneAngles(headB, Angle(spasm * 38, spasm2 * 30, 28 + spasm * 22))
-				ent:ManipulateBoneScale(headB, Vector(1 + growFrac * 0.22, 1 + growFrac * 0.34, 1 + growFrac * 0.18))
-			end
-			local spineB = ent:LookupBone("ValveBiped.Bip01_Spine2")
-			if spineB and spineB >= 0 then
-				ent:ManipulateBoneAngles(spineB, Angle(spasm2 * 24, spasm * 18, spasm * 14))
-			end
-			local armL = ent:LookupBone("ValveBiped.Bip01_L_UpperArm")
-			local armR = ent:LookupBone("ValveBiped.Bip01_R_UpperArm")
-			if armL and armL >= 0 then
-				ent:ManipulateBoneAngles(armL, Angle(-20 + spasm * 35, 22 + spasm2 * 25, spasm * 20))
-			end
-			if armR and armR >= 0 then
-				ent:ManipulateBoneAngles(armR, Angle(20 - spasm * 35, -26 - spasm2 * 25, -spasm * 20))
-			end
 		end
 	end
 
@@ -2495,23 +2463,28 @@ hook.Add("Think", "TheThing_DeathPromptSpaceKey", function()
 	end
 end)
 
--- Drive procedural ValveBiped run/attack/merge/split animations + True Form crimson halo & tendrils!
-hook.Add("PostDrawOpaqueRenderables", "TheThing_NewVisualsAndAnims", function()
+-- Drive procedural ValveBiped run/attack/merge/split/sneak/transform bone angles BEFORE entities build bones & draw!
+hook.Add("PreDrawOpaqueRenderables", "TheThing_DriveProceduralAnims", function(bDepth, bSkybox, isDraw3DSkybox)
+	if bDepth or isDraw3DSkybox then return end
+	if not THE_THING.ApplyProceduralThingAnim then return end
 	local now = CurTime()
 
-	-- 1. Procedural animations for transformed ValveBiped Things
-	if THE_THING.ApplyProceduralThingAnim then
-		for cls, _ in pairs(THE_THING.Config.ThingClasses or {}) do
-			for _, ent in ipairs(ents.FindByClass(cls)) do
-				if IsValid(ent) and ent:Health() > 0 and (not ent.GetIsTransformed or ent:GetIsTransformed()) then
-					local v = ent.GetThingVariant and ent:GetThingVariant() or ""
-					if v ~= "trueform" then
-						THE_THING.ApplyProceduralThingAnim(ent, v, now)
-					end
+	for cls, _ in pairs(THE_THING.Config.ThingClasses or {}) do
+		for _, ent in ipairs(ents.FindByClass(cls)) do
+			if IsValid(ent) and ent:Health() > 0 and (not ent.GetIsTransformed or ent:GetIsTransformed()) then
+				local v = ent.GetThingVariant and ent:GetThingVariant() or ""
+				if v ~= "trueform" then
+					THE_THING.ApplyProceduralThingAnim(ent, v, now)
 				end
 			end
 		end
 	end
+end)
+
+-- True Form crimson halo & tendrils
+hook.Add("PostDrawOpaqueRenderables", "TheThing_NewVisualsAndAnims", function(bDepth, bSkybox, isDraw3DSkybox)
+	if bDepth or isDraw3DSkybox then return end
+	local now = CurTime()
 
 	-- 2. True Form towering crimson halo backlight (matching reference artwork!) + 14 thick writhing tendrils
 	for _, tf in ipairs(ents.FindByClass("npc_thing_trueform")) do

@@ -197,6 +197,32 @@ class TestLuaStatic(unittest.TestCase):
             "Remove duplicate melee arm-bone override/reset block in DrawCreatureHorror; let sh_thing_anims.lua own arm animation.",
         )
 
+    def test_procedural_anims_use_integrated_phase_and_single_owner(self) -> None:
+        """Guard against variable-frequency CurTime phase jitter and duplicate bone writes."""
+        anims_text = (LUA_ROOT / "the_thing" / "sh_thing_anims.lua").read_text(
+            encoding="utf-8", errors="replace"
+        )
+        self.assertIsNone(
+            re.search(r"(?:now|CurTime\(\))\s*\*\s*\([^)]*runFrac", anims_text),
+            "Do not multiply now/CurTime() by runFrac; integrate phase incrementally using dt.",
+        )
+        self.assertIn(
+            "_ThingAnimPhase",
+            anims_text,
+            "sh_thing_anims.lua must integrate locomotion phase per entity via _ThingAnimPhase.",
+        )
+
+        hud_text = (LUA_ROOT / "the_thing" / "cl_visuals_hud.lua").read_text(
+            encoding="utf-8", errors="replace"
+        )
+        body = _extract_lua_function_body(hud_text, r"local\s+function\s+DrawCreatureHorror\s*\(")
+        self.assertTrue(body, "Could not locate DrawCreatureHorror")
+        self.assertNotIn(
+            "ManipulateBoneAngles",
+            body,
+            "DrawCreatureHorror must not call ManipulateBoneAngles; keep sh_thing_anims.lua as the single bone-rotation owner.",
+        )
+
 
 if __name__ == "__main__":
     unittest.main()
