@@ -11,6 +11,10 @@ maps/*.ain
 HANDOFF.md
 STEAM_WORKSHOP.md
 
+# Python cache
+__pycache__/
+*.pyc
+
 # OS junk
 Thumbs.db
 .DS_Store
