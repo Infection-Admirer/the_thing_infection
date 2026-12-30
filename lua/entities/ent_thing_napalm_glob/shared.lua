@@ -54,7 +54,8 @@ if SERVER then
 
 		-- Roaring napalm splash damage, knockback & guaranteed Thing reveal/ignition
 		for _, ent in ipairs(ents.FindInSphere(hitPos, 155)) do
-			if IsValid(ent) and ent ~= self and (ent:IsNPC() or ent:IsPlayer() or THE_THING.IsThingMonster(ent) or ent:GetClass() == "prop_ragdoll" or ent:GetClass() == "ent_thing_fuelcan" or ent:GetClass() == "ent_thing_dynamite_stick") then
+			local isCorpse = IsValid(ent) and THE_THING.IsThingCorpseEntity and THE_THING.IsThingCorpseEntity(ent)
+			if IsValid(ent) and ent ~= self and (ent:IsNPC() or ent:IsPlayer() or THE_THING.IsThingMonster(ent) or isCorpse or ent:GetClass() == "ent_thing_fuelcan" or ent:GetClass() == "ent_thing_dynamite_stick") then
 				local center = ent:WorldSpaceCenter()
 				local vis = util.TraceLine({
 					start = hitPos + hitNormal * 6,
@@ -65,10 +66,12 @@ if SERVER then
 				if not vis.Hit then
 					if ent:GetClass() == "ent_thing_dynamite_stick" and ent.Detonate and not ent.HasExploded then
 						ent:Detonate(owner)
+					elseif isCorpse then
+						THE_THING.BurnCorpseEntity(ent, 7.5)
 					else
 						local dist = hitPos:Distance(center)
 						local falloff = math.Clamp(1 - (dist / 170), 0.35, 1.0)
-						local isThing = THE_THING.IsThingMonster(ent) or THE_THING.IsInfected(ent) or ent:GetClass() == "prop_ragdoll"
+						local isThing = THE_THING.IsThingMonster(ent) or THE_THING.IsInfected(ent)
 						local isSelf = (ent == owner)
 						local baseDmg = isSelf and 10 or (isThing and 42 or 20)
 						local pushDir = (center - hitPos)

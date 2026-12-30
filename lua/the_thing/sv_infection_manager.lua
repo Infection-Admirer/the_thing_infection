@@ -350,6 +350,23 @@ local SPECIAL_PLAYER_TO_NPC = {
 	["combine_super_soldier.mdl"] = "models/combine_super_soldier.mdl",
 }
 
+function THE_THING.CaptureBodygroups(ent)
+	local bgs = {}
+	if not IsValid(ent) or not ent.GetNumBodyGroups then return bgs end
+	local count = ent:GetNumBodyGroups() or 0
+	for i = 0, count - 1 do
+		bgs[i] = ent:GetBodygroup(i) or 0
+	end
+	return bgs
+end
+
+function THE_THING.ApplyBodygroups(ent, bgs)
+	if not IsValid(ent) or not istable(bgs) or not ent.SetBodygroup then return end
+	for idx, val in pairs(bgs) do
+		ent:SetBodygroup(idx, val)
+	end
+end
+
 function THE_THING.ResolveNPCModel(mdl)
 	if not isstring(mdl) or mdl == "" then
 		return THE_THING.RandomFrom(THE_THING.Config.Models.ImitationPresets)
@@ -1172,17 +1189,19 @@ function THE_THING.TriggerPlayDead(ent, threat)
 
 	local pos = ent:GetPos()
 	local ang = ent:GetAngles()
-	local rawModel = isActiveThing and (ent.VictimModel or ent:GetModel()) or (rec.model or ent:GetModel())
+	local rawModel = isActiveThing and (ent.InitialVictimModel or ent:GetModel()) or (rec.model or ent:GetModel())
 	local ragModel = THE_THING.ResolveNPCModel(rawModel)
 	if not ragModel or not util.IsValidModel(ragModel) then
 		ragModel = "models/humans/group03/male_07.mdl"
 	end
-	local skin = isActiveThing and (ent.VictimSkin or ent:GetSkin() or 0) or (rec.skin or ent:GetSkin() or 0)
+	local skin = isActiveThing and (ent.InitialVictimSkin or ent:GetSkin() or 0) or (rec.skin or ent:GetSkin() or 0)
+	local bodygroups = isActiveThing and (ent.InitialBodygroups or THE_THING.CaptureBodygroups(ent)) or (rec.bodygroups or THE_THING.CaptureBodygroups(ent))
 
 	rag:SetModel(ragModel)
 	rag:SetPos(pos)
 	rag:SetAngles(ang)
 	rag:SetSkin(skin)
+	THE_THING.ApplyBodygroups(rag, bodygroups)
 	rag:SetColor(isActiveThing and Color(215, 200, 195) or ent:GetColor())
 	rag:Spawn()
 	rag:Activate()
@@ -1221,7 +1240,8 @@ function THE_THING.TriggerPlayDead(ent, threat)
 		THE_THING.PlayDeadThings[rag] = {
 			model = ragModel,
 			skin = skin,
-			biomass = ent.Biomass or 0,
+			bodygroups = bodygroups,
+			biomass = ent.GetBiomass and ent:GetBiomass() or (ent.Biomass or 0),
 			wasActiveThing = true,
 			thingClass = ent:GetClass(),
 			savedHP = math.max(ent:Health(), math.floor(maxHP * 0.42)),
@@ -1237,7 +1257,7 @@ function THE_THING.TriggerPlayDead(ent, threat)
 	THE_THING.PlayDeadThings[rag] = {
 		model = ragModel,
 		skin = skin,
-		bodygroups = rec.bodygroups,
+		bodygroups = bodygroups,
 		biomass = rec.biomass or 0,
 		subjectName = rec.subjectName,
 		startedAt = now,
@@ -1285,6 +1305,7 @@ function THE_THING.WakePlayDeadThing(rag, forceErupt, threat)
 			thing:SetAngles(Angle(0, math.random(0, 359), 0))
 			thing.InitialVictimModel = rec.model
 			thing.InitialVictimSkin = rec.skin
+			thing.InitialBodygroups = rec.bodygroups
 			thing.InitialBiomass = rec.biomass
 			thing.InitialEnemy = IsValid(threat) and threat or nil
 			thing.StartTransforming = true
@@ -1310,6 +1331,7 @@ function THE_THING.WakePlayDeadThing(rag, forceErupt, threat)
 			npc:SetAngles(Angle(0, math.random(0, 359), 0))
 			npc:SetModel(THE_THING.ResolveNPCModel(rec.model))
 			npc:SetSkin(rec.skin or 0)
+			THE_THING.ApplyBodygroups(npc, rec.bodygroups)
 			npc:Spawn()
 			npc:Activate()
 			THE_THING.TransferUndoOwnership(rag, npc)
@@ -1317,6 +1339,9 @@ function THE_THING.WakePlayDeadThing(rag, forceErupt, threat)
 			THE_THING.InfectNPC(npc, nil, true, rec.subjectName, true)
 			if THE_THING.InfectedNPCs[npc] then
 				THE_THING.InfectedNPCs[npc].biomass = rec.biomass or 0
+				THE_THING.InfectedNPCs[npc].model = rec.model
+				THE_THING.InfectedNPCs[npc].skin = rec.skin or 0
+				THE_THING.InfectedNPCs[npc].bodygroups = rec.bodygroups
 				THE_THING.InfectedNPCs[npc].nextProactivePlayDead = CurTime() + 24
 			end
 			return npc
@@ -1502,7 +1527,10 @@ function THE_THING.RedisguiseMonster(thing)
 	local pos = thing:GetPos()
 	local ang = thing:GetAngles()
 	local bio = thing.GetBiomass and thing:GetBiomass() or 0
-	local victimModel = THE_THING.ResolveNPCModel(thing.InitialVictimModel)
+	local rawVictimMdl = (isstring(thing.InitialVictimModel) and thing.InitialVictimModel ~= "") and thing.InitialVictimModel or thing:GetModel()
+	local victimModel = THE_THING.ResolveNPCModel(rawVictimMdl)
+	local victimSkin = thing.InitialVictimSkin or thing:GetSkin() or 0
+	local victimBGs = thing.InitialBodygroups or THE_THING.CaptureBodygroups(thing)
 
 	local npc = ents.Create("npc_citizen")
 	if not IsValid(npc) then return nil end
@@ -1526,7 +1554,8 @@ function THE_THING.RedisguiseMonster(thing)
 	end
 	npc:Spawn()
 	npc:Activate()
-	npc:SetSkin(thing.InitialVictimSkin or 0)
+	npc:SetSkin(victimSkin)
+	THE_THING.ApplyBodygroups(npc, victimBGs)
 	npc:SetHealth(100)
 	npc:SetMaxHealth(100)
 	npc:DropToFloor()
@@ -1545,6 +1574,9 @@ function THE_THING.RedisguiseMonster(thing)
 	local rec = THE_THING.InfectedNPCs[npc]
 	if istable(rec) then
 		rec.biomass = bio
+		rec.model = victimModel
+		rec.skin = victimSkin
+		rec.bodygroups = victimBGs
 		rec.nextAssimilate = CurTime() + math.max(5, THE_THING.CVars.InfectionCooldown:GetFloat() * 0.6)
 	end
 	return npc

@@ -52,20 +52,33 @@ class TestNavMesh(unittest.TestCase):
 
     def test_no_stray_vent_duct_areas(self) -> None:
         """Regression guard for Bug #2: stray areas atop/inside exterior vent ducts & wall chases."""
-        bad_ids = {4533, 4534, 1071, 4429, 4436}
+        bad_ids = {
+            1071, 4429, 4436, 4533, 4534,
+            4283, 4284, 4285, 4286, 4353, 4354, 4355, 4356, 4536, 4537, 4538,
+            627,
+            4407, 4408, 4409, 4410, 4413, 4414, 4415, 4416,
+        }
         present = sorted(bad_ids & set(self.nav.areas.keys()))
         self.assertEqual(present, [], f"Stray vent/chase nav areas still present: {present}")
 
-        elevated_east_duct = [
+        east_duct = [
             a.area_id
             for a in self.nav.areas.values()
-            if a.center[0] >= 1200 and a.center[2] >= 48
+            if a.nw[0] >= 1210 and a.se[0] <= 1290 and -450 <= a.center[1] <= 660 and 48 <= a.center[2] <= 80
         ]
-        self.assertEqual(
-            elevated_east_duct,
-            [],
-            f"Nav areas found atop East Exterior Vent Duct (Z >= 48): {elevated_east_duct}",
-        )
+        west_duct = [
+            a.area_id
+            for a in self.nav.areas.values()
+            if a.nw[0] >= -1290 and a.se[0] <= -1210 and 200 <= a.center[1] <= 1180 and 48 <= a.center[2] <= 80
+        ]
+        north_duct = [
+            a.area_id
+            for a in self.nav.areas.values()
+            if -1290 <= a.center[0] <= -120 and a.nw[1] >= 1080 and a.se[1] <= 1170 and 48 <= a.center[2] <= 80
+        ]
+        self.assertEqual(east_duct, [], f"Nav areas atop East Exterior Vent Duct: {east_duct}")
+        self.assertEqual(west_duct, [], f"Nav areas atop West Exterior Vent Duct: {west_duct}")
+        self.assertEqual(north_duct, [], f"Nav areas atop North Exterior Vent Duct: {north_duct}")
 
     def test_vent_portals_land_on_main_navmesh(self) -> None:
         portals = parse_vent_portal_room_positions()

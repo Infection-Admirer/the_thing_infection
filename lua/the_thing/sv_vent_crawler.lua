@@ -334,6 +334,47 @@ function THE_THING.FinishVentCrawl(ent, aborted)
 		ent.ThingVentCrawling = false
 		ent:SetNWBool("TheThing_VentCrawling", false)
 		ent.ThingVentCooldown = CurTime() + (aborted and 5.0 or 12.0)
+
+		-- Guarantee aborted or mid-duct crawlers are ejected cleanly out of hollow wall chases/sub-floor ducts!
+		local curPos = ent:GetPos()
+		local trSolid = util.TraceHull({
+			start = curPos,
+			endpos = curPos,
+			mins = Vector(-14, -14, 0),
+			maxs = Vector(14, 14, 68),
+			filter = { ent, ent.NPCTargetBullseye },
+			mask = MASK_NPCSOLID_BRUSHONLY,
+		})
+		local inSubFloorDuct = (curPos.z < -10 and curPos.z > -180)
+		if aborted or trSolid.StartSolid or inSubFloorDuct then
+			local candidates = {}
+			if rec.entryPortal then candidates[#candidates + 1] = rec.entryPortal end
+			if rec.exitPortal and rec.exitPortal ~= rec.entryPortal then candidates[#candidates + 1] = rec.exitPortal end
+			local sorted = {}
+			for _, p in ipairs(PORTALS) do
+				sorted[#sorted + 1] = { portal = p, dSq = curPos:DistToSqr(p.roomPos) }
+			end
+			table.sort(sorted, function(a, b) return a.dSq < b.dSq end)
+			for _, item in ipairs(sorted) do
+				candidates[#candidates + 1] = item.portal
+			end
+			for _, p in ipairs(candidates) do
+				local rp = p.roomPos
+				local trClear = util.TraceHull({
+					start = rp + Vector(0, 0, 2),
+					endpos = rp + Vector(0, 0, 2),
+					mins = Vector(-14, -14, 0),
+					maxs = Vector(14, 14, 68),
+					filter = { ent, ent.NPCTargetBullseye },
+					mask = MASK_NPCSOLID_BRUSHONLY,
+				})
+				if not trClear.StartSolid then
+					ent:SetPos(rp + Vector(0, 0, 2))
+					break
+				end
+			end
+		end
+
 		local sb = ent:LookupBone("ValveBiped.Bip01_Spine2")
 		if sb and sb >= 0 and not THE_THING.IsThingMonster(ent) then
 			ent:ManipulateBoneAngles(sb, Angle(0, 0, 0))
@@ -344,6 +385,7 @@ function THE_THING.FinishVentCrawl(ent, aborted)
 		if ent.loco and ent.loco.SetGravity then
 			ent.loco:SetGravity(rec.origGravity or 1000)
 			ent.loco:SetVelocity(Vector(0, 0, 0))
+			if ent.loco.ClearStuck then ent.loco:ClearStuck() end
 		end
 		if not aborted and ent:IsNPC() and ent.SetMovementActivity then
 			ent:SetMovementActivity(ACT_WALK)
@@ -395,6 +437,7 @@ function THE_THING.StartVentCrawl(ent, entryPortal, exitPortal, customWaypoints)
 		waypoints = waypoints,
 		wpIdx = 1,
 		speed = speed,
+		entryPortal = entryPortal,
 		exitGrate = exitPortal.grate,
 		exitKey = exitKey,
 		exitPortal = exitPortal,

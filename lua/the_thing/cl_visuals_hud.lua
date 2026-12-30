@@ -356,38 +356,15 @@ local function DrawCreatureHorror(ent, variant, now)
 	local isTransforming = false
 	local isSneaking = ent:GetNWBool("TheThing_Sneaking", false)
 	local isVenting = ent:GetNWBool("TheThing_VentCrawling", false)
-	local atkAge = now - (ent:GetNWFloat("TheThing_LastAttackTime", -10))
 
 	if isVenting or isSneaking then
-		-- Hunched stealth / crouched duct-crawl posture!
+		-- Hunched stealth / crouched duct-crawl posture (arm animation owned exclusively by sh_thing_anims.lua!)
 		local spineB = ent:LookupBone("ValveBiped.Bip01_Spine2")
 		if spineB and spineB >= 0 then
-			local pitch = isVenting and 48 or 24
-			local sway = math.sin(now * (isVenting and 10 or 5) + seedBase) * (isVenting and 9 or 4)
+			local pitch = isVenting and 42 or 20
+			local sway = math.sin(now * (isVenting and 10 or 5) + seedBase) * (isVenting and 8 or 4)
 			ent:ManipulateBoneAngles(spineB, Angle(pitch, sway, 0))
 		end
-	elseif atkAge >= 0 and atkAge < 0.34 then
-		-- Snappy violent shoulder/arm lunge impulse synced to melee strikes!
-		local p = math.sin((atkAge / 0.34) * math.pi)
-		local rArm = ent:LookupBone("ValveBiped.Bip01_R_UpperArm")
-		local lArm = ent:LookupBone("ValveBiped.Bip01_L_UpperArm")
-		local sp = ent:LookupBone("ValveBiped.Bip01_Spine2")
-		if rArm and rArm >= 0 then ent:ManipulateBoneAngles(rArm, Angle(p * 52, -p * 34, -p * 18)) end
-		if lArm and lArm >= 0 then ent:ManipulateBoneAngles(lArm, Angle(-p * 38, p * 26, p * 14)) end
-		if sp and sp >= 0 then ent:ManipulateBoneAngles(sp, Angle(p * 20, p * 14, 0)) end
-		ent._ThingDirtyBonePose = true
-	elseif ent._ThingDirtyBonePose then
-		ent._ThingDirtyBonePose = nil
-		local sp = ent:LookupBone("ValveBiped.Bip01_Spine2")
-		if sp and sp >= 0 then ent:ManipulateBoneAngles(sp, Angle(14, 8, -10)) end
-		local rArm = ent:LookupBone("ValveBiped.Bip01_R_UpperArm")
-		local lArm = ent:LookupBone("ValveBiped.Bip01_L_UpperArm")
-		if rArm and rArm >= 0 then ent:ManipulateBoneAngles(rArm, Angle(18, -26, -15)) end
-		if lArm and lArm >= 0 then ent:ManipulateBoneAngles(lArm, Angle(-15, 22, 12)) end
-	end
-
-	if isVenting or isSneaking then
-		ent._ThingDirtyBonePose = true
 	end
 
 	if ent.GetTransformEnd and ent.GetTransformStart then
@@ -431,8 +408,9 @@ local function DrawCreatureHorror(ent, variant, now)
 	local isCustomMdl = string.StartWith(mdlLower, "models/the_thing/")
 	local isFastMdl = string.find(mdlLower, "fast.mdl", 1, true) ~= nil
 	local isAmalgMdl = string.find(mdlLower, "amalgam_thing", 1, true) ~= nil
+	local isAmalgV4 = string.find(mdlLower, "amalgam_thing_v4", 1, true) ~= nil
 
-	-- Compute true right-handed bone-aligned Spine2 basis (handles human/Combine, fast.mdl, and amalgam_thing_v3.mdl!)
+	-- Compute true right-handed bone-aligned Spine2 basis (handles human/Combine, fast.mdl, amalgam_thing_v3/v4.mdl!)
 	local spinePos, spineAng = torsoPos, ang
 	local sb = ent:LookupBone("ValveBiped.Bip01_Spine2") or ent:LookupBone("ValveBiped.Bip01_Spine1")
 	if sb and sb >= 0 then
@@ -442,6 +420,8 @@ local function DrawCreatureHorror(ent, variant, now)
 			if sang then
 				if isFastMdl then
 					spineAng = BasisAngle(sang:Forward(), sang:Right())
+				elseif isAmalgV4 then
+					spineAng = BasisAngle(sang:Forward(), sang:Up())
 				elseif isAmalgMdl then
 					spineAng = BasisAngle(sang:Right(), sang:Up())
 				elseif not isCustomMdl then
@@ -461,7 +441,9 @@ local function DrawCreatureHorror(ent, variant, now)
 			if hpos and hpos ~= ent:GetPos() and hpos:LengthSqr() > 1 then
 				headPos = hpos
 				if hang then
-					if isAmalgMdl then
+					if isAmalgV4 then
+						headAng = BasisAngle(hang:Forward(), hang:Up())
+					elseif isAmalgMdl then
 						headAng = BasisAngle(hang:Right(), hang:Up())
 					elseif not isCustomMdl then
 						headAng = BasisAngle(hang:Right(), -hang:Up())
@@ -554,15 +536,28 @@ local function DrawCreatureHorror(ent, variant, now)
 			elseif role == "bennings_claw" or role == "bennings_claw_l" or role == "norris_claw_r" or role == "norris_claw_l" or role == "blair_claw_r" or role == "blair_claw_l" or role == "amalgam_scythe_r" or role == "amalgam_scythe_l" then
 				local isLeft = (role == "bennings_claw_l" or role == "norris_claw_l" or role == "blair_claw_l" or role == "amalgam_scythe_l")
 				local isNorrisClaw = (role == "norris_claw_r" or role == "norris_claw_l")
-				local boneName = isLeft and "ValveBiped.Bip01_L_Hand" or "ValveBiped.Bip01_R_Hand"
-				local hb = ent:LookupBone(boneName)
+				local handBoneName = isLeft and "ValveBiped.Bip01_L_Hand" or "ValveBiped.Bip01_R_Hand"
+				local foreBoneName = isLeft and "ValveBiped.Bip01_L_Forearm" or "ValveBiped.Bip01_R_Forearm"
+				local hb = ent:LookupBone(handBoneName)
+				local fb = ent:LookupBone(foreBoneName)
 				local hPos, hAng = spinePos + sRight * (isLeft and -14 or 14), spineAng
 				if hb and hb >= 0 then
 					local bp, ba = ent:GetBonePosition(hb)
 					if bp and bp ~= ent:GetPos() then hPos, hAng = bp, ba end
 				end
+				-- Align claws strictly along the true forearm -> hand vector so L/R bone mirroring never twists them sideways!
+				local clawAng = hAng
+				if fb and fb >= 0 then
+					local fp = ent:GetBonePosition(fb)
+					if fp and fp ~= ent:GetPos() then
+						local handDir = hPos - fp
+						if handDir:LengthSqr() > 4 then
+							clawAng = BasisAngle(handDir:GetNormalized(), sUp)
+						end
+					end
+				end
 				cs:SetPos(hPos)
-				cs:SetAngles(isNorrisClaw and StaticPropAngle(hAng) or hAng)
+				cs:SetAngles(isNorrisClaw and StaticPropAngle(clawAng) or clawAng)
 				local cScale = (role == "bennings_claw" or role == "bennings_claw_l") and 1.12
 					or (isNorrisClaw and 1.02)
 					or ((role == "amalgam_scythe_r" or role == "amalgam_scythe_l") and 1.16)

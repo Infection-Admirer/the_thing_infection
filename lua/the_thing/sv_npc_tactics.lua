@@ -181,7 +181,8 @@ function THE_THING.FireNPCFlamethrowerBurst(npc, targetPos)
 	for _, ent in ipairs(ents.FindInSphere(origin + dir * (maxRange * 0.52), maxRange * 0.6)) do
 		if IsValid(ent) and ent ~= npc then
 			local cls = ent:GetClass()
-			if THE_THING.IsThingMonster(ent) or THE_THING.DormantCorpses[ent] or THE_THING.EdibleCorpses[ent] or cls == "prop_ragdoll" or cls == "ent_thing_dynamite_stick" then
+			local isCorpse = THE_THING.IsThingCorpseEntity and THE_THING.IsThingCorpseEntity(ent)
+			if THE_THING.IsThingMonster(ent) or isCorpse or cls == "ent_thing_dynamite_stick" then
 				local center = ent:WorldSpaceCenter()
 				local arcDist, frac = THE_THING.DistToArcSegments(center, arc.points)
 				if arcDist <= Lerp(frac, 18, 28) then
@@ -192,15 +193,19 @@ function THE_THING.FireNPCFlamethrowerBurst(npc, targetPos)
 						mask = MASK_SOLID_BRUSHONLY,
 					})
 					if not visTr.Hit then
-						local dmg = DamageInfo()
-						dmg:SetDamage(10)
-						dmg:SetDamageType(isCombineFlamer and bit.bor(DMG_BURN, DMG_PLASMA) or DMG_BURN)
-						dmg:SetAttacker(npc)
-						dmg:SetInflictor(IsValid(wep) and wep or npc)
-						dmg:SetDamagePosition(center)
-						ent:TakeDamageInfo(dmg)
-						if ent.Ignite and not ent:IsOnFire() then
-							ent:Ignite(5)
+						if isCorpse then
+							THE_THING.BurnCorpseEntity(ent, 5)
+						else
+							local dmg = DamageInfo()
+							dmg:SetDamage(10)
+							dmg:SetDamageType(isCombineFlamer and bit.bor(DMG_BURN, DMG_PLASMA) or DMG_BURN)
+							dmg:SetAttacker(npc)
+							dmg:SetInflictor(IsValid(wep) and wep or npc)
+							dmg:SetDamagePosition(center)
+							ent:TakeDamageInfo(dmg)
+							if ent.Ignite and not ent:IsOnFire() then
+								ent:Ignite(5)
+							end
 						end
 					end
 				end
@@ -404,6 +409,7 @@ timer.Create("TheThing_NPCFlamethrowerLoop", 0.22, 0, function()
 						end
 					end
 					scanTable(THE_THING.DormantCorpses)
+					if not IsValid(targetCorpse) and THE_THING.PendingSeveredLimbs then scanTable(THE_THING.PendingSeveredLimbs) end
 					if not IsValid(targetCorpse) then scanTable(THE_THING.EdibleCorpses) end
 
 					if IsValid(targetCorpse) then

@@ -66,10 +66,14 @@ if SERVER then
 		util.BlastDamage(self, owner, pos, 210, 110)
 		util.ScreenShake(pos, 10, 6, 1.1, 650)
 
-		-- Ignite everything in blast radius (including dormant Thing corpses!)
+		-- Ignite everything in blast radius (including dormant Thing corpses & severed limbs!)
 		for _, ent in ipairs(ents.FindInSphere(pos, 220)) do
-			if IsValid(ent) and (ent:IsNPC() or THE_THING.IsThingMonster(ent) or ent:GetClass() == "prop_ragdoll" or (ent:IsPlayer() and ent:GetPos():Distance(pos) < 130)) then
-				ent:Ignite(6)
+			if IsValid(ent) then
+				if THE_THING.IsThingCorpseEntity and THE_THING.IsThingCorpseEntity(ent) then
+					THE_THING.BurnCorpseEntity(ent, 6)
+				elseif ent:IsNPC() or THE_THING.IsThingMonster(ent) or (ent:IsPlayer() and ent:GetPos():Distance(pos) < 130) then
+					ent:Ignite(6)
+				end
 			end
 		end
 

@@ -47,7 +47,9 @@ if SERVER then
 			if IsValid(ent) and ent ~= self then
 				if ent:GetClass() == "ent_thing_dynamite_stick" and ent.Detonate and not ent.HasExploded then
 					ent:Detonate(owner)
-				elseif ent:IsNPC() or ent:IsPlayer() or THE_THING.IsThingMonster(ent) or ent:GetClass() == "prop_ragdoll" or ent:GetClass() == "ent_thing_fuelcan" then
+				elseif THE_THING.IsThingCorpseEntity and THE_THING.IsThingCorpseEntity(ent) then
+					THE_THING.BurnCorpseEntity(ent, 6)
+				elseif ent:IsNPC() or ent:IsPlayer() or THE_THING.IsThingMonster(ent) or ent:GetClass() == "ent_thing_fuelcan" then
 					local skipSelfNPC = ent:IsNPC() and (ent == owner or (ent.ThingSpecialistRole == "combine_flameteam" and IsValid(owner) and owner.ThingSpecialistRole == "combine_flameteam"))
 					if not skipSelfNPC then
 						local dmg = DamageInfo()

@@ -287,7 +287,8 @@ function SWEP:FireNapalmStream(owner, shootPos, aimDir, spec)
 	local searchRad = spec.range * 0.56 + spec.radEnd
 
 	for _, ent in ipairs(ents.FindInSphere(searchMid, searchRad)) do
-		if IsValid(ent) and ent ~= owner and (ent:IsNPC() or ent:IsPlayer() or THE_THING.IsThingMonster(ent) or ent:GetClass() == "ent_thing_fuelcan" or ent:GetClass() == "ent_thing_dynamite_stick" or ent:GetClass() == "prop_ragdoll") then
+		local isCorpse = IsValid(ent) and THE_THING.IsThingCorpseEntity and THE_THING.IsThingCorpseEntity(ent)
+		if IsValid(ent) and ent ~= owner and (ent:IsNPC() or ent:IsPlayer() or THE_THING.IsThingMonster(ent) or ent:GetClass() == "ent_thing_fuelcan" or ent:GetClass() == "ent_thing_dynamite_stick" or isCorpse) then
 			local center = ent:WorldSpaceCenter()
 			local arcDist, frac = THE_THING.DistToArcSegments(center, arc.points)
 			local maxRad = Lerp(frac, spec.radStart, spec.radEnd)
@@ -301,8 +302,10 @@ function SWEP:FireNapalmStream(owner, shootPos, aimDir, spec)
 				if not visTr.Hit then
 					if ent:GetClass() == "ent_thing_dynamite_stick" and ent.Detonate and not ent.HasExploded then
 						ent:Detonate(owner)
+					elseif isCorpse then
+						THE_THING.BurnCorpseEntity(ent, spec.igniteThing or 6)
 					else
-						local isThingOrHidden = THE_THING.IsThingMonster(ent) or THE_THING.IsInfected(ent) or ent:GetClass() == "prop_ragdoll"
+						local isThingOrHidden = THE_THING.IsThingMonster(ent) or THE_THING.IsInfected(ent)
 						local dmg = DamageInfo()
 						dmg:SetDamage(isThingOrHidden and spec.dmgThing or spec.dmgHuman)
 						dmg:SetDamageType(DMG_BURN)

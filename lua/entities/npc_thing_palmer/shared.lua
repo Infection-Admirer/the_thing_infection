@@ -14,10 +14,25 @@ ENT.StartsDocile = false
 
 function ENT:SetupThingStats()
 	local stats = THE_THING.Config.Stats.PalmerThing
+	local hasVictim = isstring(self.InitialVictimModel) and self.InitialVictimModel ~= ""
 	local vis = (self.ForcedVisualVariant and self.ForcedVisualVariant > 0) and self.ForcedVisualVariant or math.random(1, 3)
 	self:SetVisualVariant(vis)
 
-	if vis == 2 then
+	if hasVictim then
+		local mdl = THE_THING.ResolveNPCModel(self.InitialVictimModel)
+		if not mdl or not util.IsValidModel(mdl) then
+			mdl = "models/Humans/Group03/male_07.mdl"
+		end
+		self:SetModel(mdl)
+		self:SetSkin(self.InitialVictimSkin or 0)
+		if istable(self.InitialBodygroups) then
+			for idx, val in pairs(self.InitialBodygroups) do
+				self:SetBodygroup(idx, val)
+			end
+		end
+		self:SetModelScale(vis == 2 and 1.08 or 1.06, 0)
+		self:SetColor(vis == 2 and Color(218, 168, 165) or (vis == 3 and Color(210, 162, 160) or Color(228, 198, 195)))
+	elseif vis == 2 then
 		local mdl = "models/Humans/Group03m/male_05.mdl"
 		self:SetModel(util.IsValidModel(mdl) and mdl or "models/Humans/Group03/male_07.mdl")
 		self:SetSkin(0)
@@ -30,12 +45,8 @@ function ENT:SetupThingStats()
 		self:SetModelScale(1.06, 0)
 		self:SetColor(Color(210, 162, 160))
 	else
-		local mdl = THE_THING.ResolveNPCModel(self.InitialVictimModel)
-		if not mdl or not util.IsValidModel(mdl) then
-			mdl = "models/Humans/Group03/male_07.mdl"
-		end
-		self:SetModel(mdl)
-		self:SetSkin(self.InitialVictimSkin or 0)
+		self:SetModel("models/Humans/Group03/male_07.mdl")
+		self:SetSkin(0)
 		self:SetModelScale(1.06, 0)
 		self:SetColor(Color(228, 198, 195))
 	end
@@ -66,14 +77,14 @@ function ENT:ApplyServerMutationVisuals()
 		["ValveBiped.Bip01_Head1"] = { scale = Vector(1.12, 1.18, 1.12), ang = Angle(-48, 14, 24) },
 		["ValveBiped.Bip01_Neck1"] = { scale = Vector(1.45, 0.85, 0.85), ang = Angle(-24, 0, 12) },
 		["ValveBiped.Bip01_Spine2"] = { scale = Vector(1.14, 1.24, 1.18), ang = Angle(14, 0, 0) },
-		["ValveBiped.Bip01_L_Forearm"] = { scale = Vector(1.38, 0.84, 0.84), ang = Angle(0, 12, 0) },
-		["ValveBiped.Bip01_R_Forearm"] = { scale = Vector(1.38, 0.84, 0.84), ang = Angle(0, -12, 0) },
+		["ValveBiped.Bip01_L_Forearm"] = { scale = Vector(1.18, 0.90, 0.90) },
+		["ValveBiped.Bip01_R_Forearm"] = { scale = Vector(1.18, 0.90, 0.90) },
 	}
 	for bName, cfg in pairs(boneTweaks) do
 		local b = self:LookupBone(bName)
 		if b and b >= 0 then
 			self:ManipulateBoneScale(b, cfg.scale)
-			self:ManipulateBoneAngles(b, cfg.ang)
+			if cfg.ang then self:ManipulateBoneAngles(b, cfg.ang) end
 		end
 	end
 end

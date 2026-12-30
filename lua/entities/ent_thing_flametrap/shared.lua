@@ -111,7 +111,8 @@ if SERVER then
 				for _, ent in ipairs(ents.FindInSphere(origin + dir * 135, 165)) do
 					if IsValid(ent) and ent ~= self then
 						local cls = ent:GetClass()
-						if cls == "ent_thing_dynamite_stick" or ent:IsPlayer() or ent:IsNPC() or THE_THING.IsThingMonster(ent) or cls == "prop_ragdoll" then
+						local isCorpse = THE_THING.IsThingCorpseEntity and THE_THING.IsThingCorpseEntity(ent)
+						if cls == "ent_thing_dynamite_stick" or ent:IsPlayer() or ent:IsNPC() or THE_THING.IsThingMonster(ent) or isCorpse then
 							local center = ent:WorldSpaceCenter()
 							local arcDist, frac = THE_THING.DistToArcSegments(center, arc.points)
 							if arcDist <= Lerp(frac, 16, 26) then
@@ -124,6 +125,8 @@ if SERVER then
 								if not visTr.Hit then
 									if cls == "ent_thing_dynamite_stick" and ent.Detonate and not ent.HasExploded then
 										ent:Detonate(owner)
+									elseif isCorpse then
+										THE_THING.BurnCorpseEntity(ent, 5)
 									else
 										local dmg = DamageInfo()
 										dmg:SetDamage(14)

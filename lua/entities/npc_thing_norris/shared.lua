@@ -15,27 +15,39 @@ ENT.StartsDocile = false
 
 function ENT:SetupThingStats()
 	local stats = THE_THING.Config.Stats.NorrisThing
+	local hasVictim = isstring(self.InitialVictimModel) and self.InitialVictimModel ~= ""
 	local vis = (self.ForcedVisualVariant and self.ForcedVisualVariant > 0) and self.ForcedVisualVariant or math.random(1, 3)
 	self:SetVisualVariant(vis)
 
-	if vis == 2 then
-		local mdl = "models/Humans/Group03m/male_05.mdl"
-		self:SetModel(util.IsValidModel(mdl) and mdl or "models/Humans/Group03/male_04.mdl")
-		self:SetSkin(0)
-		self:SetModelScale(0.98, 0)
-		self:SetColor(Color(208, 154, 158))
-	elseif vis == 3 then
-		self:SetModel("models/Zombie/Fast.mdl")
-		self:SetSkin(0)
-		self:SetModelScale(0.96, 0)
-		self:SetColor(Color(212, 150, 150))
-	else
+	if hasVictim then
 		local mdl = THE_THING.ResolveNPCModel(self.InitialVictimModel)
 		if not mdl or not util.IsValidModel(mdl) then
 			mdl = "models/Humans/Group03/male_04.mdl"
 		end
 		self:SetModel(mdl)
 		self:SetSkin(self.InitialVictimSkin or 0)
+		if istable(self.InitialBodygroups) then
+			for idx, val in pairs(self.InitialBodygroups) do
+				self:SetBodygroup(idx, val)
+			end
+		end
+		self:SetModelScale(vis == 2 and 0.98 or 0.96, 0)
+		self:SetColor(vis == 2 and Color(208, 154, 158) or (vis == 3 and Color(212, 150, 150) or Color(218, 178, 180)))
+	elseif vis == 2 then
+		local mdl = "models/Humans/Group03m/male_05.mdl"
+		self:SetModel(util.IsValidModel(mdl) and mdl or "models/Humans/Group03/male_04.mdl")
+		self:SetSkin(0)
+		self:SetModelScale(0.98, 0)
+		self:SetColor(Color(208, 154, 158))
+	elseif vis == 3 then
+		local mdl = "models/Humans/Group01/male_04.mdl"
+		self:SetModel(util.IsValidModel(mdl) and mdl or "models/Humans/Group03/male_04.mdl")
+		self:SetSkin(0)
+		self:SetModelScale(0.96, 0)
+		self:SetColor(Color(212, 150, 150))
+	else
+		self:SetModel("models/Humans/Group03/male_04.mdl")
+		self:SetSkin(0)
 		self:SetModelScale(0.96, 0)
 		self:SetColor(Color(218, 178, 180))
 	end
@@ -63,21 +75,21 @@ function ENT:ApplyServerMutationVisuals()
 	self.HasMutatedVisuals = true
 
 	local boneTweaks = {
-		["ValveBiped.Bip01_Head1"] = { scale = Vector(0.96, 1.06, 0.96), ang = Angle(22, -26, 28) },
-		["ValveBiped.Bip01_Neck1"] = { scale = Vector(1.38, 0.78, 0.78), ang = Angle(16, -8, 12) },
-		["ValveBiped.Bip01_Spine2"] = { scale = Vector(1.04, 0.88, 0.94), ang = Angle(24, 0, -6) },
-		["ValveBiped.Bip01_L_UpperArm"] = { scale = Vector(1.18, 0.80, 0.80), ang = Angle(-18, 20, 12) },
-		["ValveBiped.Bip01_R_UpperArm"] = { scale = Vector(1.18, 0.80, 0.80), ang = Angle(18, -20, -12) },
-		["ValveBiped.Bip01_L_Forearm"] = { scale = Vector(1.44, 0.76, 0.76), ang = Angle(0, 16, 0) },
-		["ValveBiped.Bip01_R_Forearm"] = { scale = Vector(1.44, 0.76, 0.76), ang = Angle(0, -16, 0) },
-		["ValveBiped.Bip01_L_Hand"] = { scale = Vector(1.28, 1.08, 1.08), ang = Angle(0, 0, 0) },
-		["ValveBiped.Bip01_R_Hand"] = { scale = Vector(1.28, 1.08, 1.08), ang = Angle(0, 0, 0) },
+		["ValveBiped.Bip01_Head1"] = { scale = Vector(0.96, 1.06, 0.96), ang = Angle(14, -14, 16) },
+		["ValveBiped.Bip01_Neck1"] = { scale = Vector(1.24, 0.84, 0.84), ang = Angle(10, -4, 6) },
+		["ValveBiped.Bip01_Spine2"] = { scale = Vector(1.04, 0.90, 0.94), ang = Angle(14, 0, -4) },
+		["ValveBiped.Bip01_L_UpperArm"] = { scale = Vector(1.12, 0.86, 0.86) },
+		["ValveBiped.Bip01_R_UpperArm"] = { scale = Vector(1.12, 0.86, 0.86) },
+		["ValveBiped.Bip01_L_Forearm"] = { scale = Vector(1.22, 0.84, 0.84) },
+		["ValveBiped.Bip01_R_Forearm"] = { scale = Vector(1.22, 0.84, 0.84) },
+		["ValveBiped.Bip01_L_Hand"] = { scale = Vector(1.20, 1.06, 1.06) },
+		["ValveBiped.Bip01_R_Hand"] = { scale = Vector(1.20, 1.06, 1.06) },
 	}
 	for bName, cfg in pairs(boneTweaks) do
 		local b = self:LookupBone(bName)
 		if b and b >= 0 then
 			self:ManipulateBoneScale(b, cfg.scale)
-			self:ManipulateBoneAngles(b, cfg.ang)
+			if cfg.ang then self:ManipulateBoneAngles(b, cfg.ang) end
 		end
 	end
 end
@@ -100,6 +112,29 @@ function ENT:TrySpecialAttack(target)
 	})
 	if tr.Hit then return end
 
+	local dir = targetPos - myPos
+	dir.z = 0
+	if dir:LengthSqr() < 1 then dir = self:GetForward() else dir:Normalize() end
+
+	-- Indoor clearance guard: abort leap if a wall/jamb is right ahead, and lower arc under low ceilings
+	local trWall = util.TraceHull({
+		start = myPos + Vector(0, 0, 10),
+		endpos = myPos + Vector(0, 0, 10) + dir * 48,
+		mins = Vector(-13, -13, 0),
+		maxs = Vector(13, 13, 58),
+		filter = { self, target, self.NPCTargetBullseye },
+		mask = MASK_NPCSOLID_BRUSHONLY,
+	})
+	if trWall.Hit or trWall.StartSolid then return end
+
+	local trCeil = util.TraceLine({
+		start = myPos + Vector(0, 0, 44),
+		endpos = myPos + Vector(0, 0, 130),
+		filter = { self, self.NPCTargetBullseye },
+		mask = MASK_SOLID_BRUSHONLY,
+	})
+	local jumpZ = trCeil.Hit and 115 or 205
+
 	self.NextSpitTime = CurTime() + (self.SpitCooldown or 5.2)
 	self.loco:FaceTowards(targetPos)
 	if self:SelectWeightedSequence(ACT_MELEE_ATTACK1) >= 0 then
@@ -107,12 +142,8 @@ function ENT:TrySpecialAttack(target)
 	end
 	self:SetNWFloat("TheThing_LastAttackTime", CurTime())
 
-	local dir = targetPos - myPos
-	dir.z = 0
-	if dir:LengthSqr() < 1 then dir = self:GetForward() else dir:Normalize() end
-
 	self.loco:Jump()
-	self.loco:SetVelocity(dir * 520 + Vector(0, 0, 205))
+	self.loco:SetVelocity(dir * 520 + Vector(0, 0, jumpZ))
 
 	local snd = THE_THING.RandomFrom(THE_THING.Config.Sounds.Shriek)
 	if snd then self:EmitSound(snd, 90, math.random(112, 132), 0.95) end

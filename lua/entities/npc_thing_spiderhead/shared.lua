@@ -124,7 +124,12 @@ if SERVER then
 		if self:Health() <= 0 or self.HasDied then return end
 
 		local now = CurTime()
-		if self.IsLeapingToHead and IsValid(self.LeapTarget) then
+		if self.IsLeapingToHead then
+			local targetAlive = IsValid(self.LeapTarget) and ((self.LeapTarget:IsPlayer() and self.LeapTarget:Alive()) or (not self.LeapTarget:IsPlayer() and self.LeapTarget:Health() > 0))
+			if not targetAlive or now > ((self.LeapStartTime or now) + 1.5) then
+				self:DetachFromHead(false)
+				return
+			end
 			local dur = math.max(0.12, self.LeapDuration or 0.34)
 			local t = math.Clamp((now - (self.LeapStartTime or now)) / dur, 0, 1)
 			local startPos = self.LeapStartPos or self:GetPos()
@@ -156,6 +161,8 @@ if SERVER then
 					self.loco:SetVelocity(vector_origin)
 				end
 				self:SyncNPCTargetBullseye()
+			else
+				self:DetachFromHead(false)
 			end
 		end
 	end

@@ -34,19 +34,23 @@ if SERVER then
 			local attacker = IsValid(self.FireOwner) and self.FireOwner or self
 
 			for _, ent in ipairs(ents.FindInSphere(pos, 72)) do
-				if IsValid(ent) and (ent:IsNPC() or ent:IsPlayer() or THE_THING.IsThingMonster(ent) or ent:GetClass() == "prop_ragdoll") then
-					local skipFriendlyFlame = ent:IsNPC() and (ent == attacker or (ent.ThingSpecialistRole == "combine_flameteam" and IsValid(attacker) and attacker.ThingSpecialistRole == "combine_flameteam"))
-					if not skipFriendlyFlame then
-						local isPlasma = self:GetIsPlasma()
-						local dmg = DamageInfo()
-						dmg:SetDamage(isPlasma and 11 or 9)
-						dmg:SetDamageType(isPlasma and bit.bor(DMG_BURN, DMG_PLASMA) or DMG_BURN)
-						dmg:SetAttacker(attacker)
-						dmg:SetInflictor(self)
-						dmg:SetDamagePosition(ent:WorldSpaceCenter())
-						ent:TakeDamageInfo(dmg)
-						if not ent:IsOnFire() then
-							ent:Ignite(4)
+				if IsValid(ent) then
+					if THE_THING.IsThingCorpseEntity and THE_THING.IsThingCorpseEntity(ent) then
+						THE_THING.BurnCorpseEntity(ent, 4)
+					elseif ent:IsNPC() or ent:IsPlayer() or THE_THING.IsThingMonster(ent) then
+						local skipFriendlyFlame = ent:IsNPC() and (ent == attacker or (ent.ThingSpecialistRole == "combine_flameteam" and IsValid(attacker) and attacker.ThingSpecialistRole == "combine_flameteam"))
+						if not skipFriendlyFlame then
+							local isPlasma = self:GetIsPlasma()
+							local dmg = DamageInfo()
+							dmg:SetDamage(isPlasma and 11 or 9)
+							dmg:SetDamageType(isPlasma and bit.bor(DMG_BURN, DMG_PLASMA) or DMG_BURN)
+							dmg:SetAttacker(attacker)
+							dmg:SetInflictor(self)
+							dmg:SetDamagePosition(ent:WorldSpaceCenter())
+							ent:TakeDamageInfo(dmg)
+							if not ent:IsOnFire() then
+								ent:Ignite(4)
+							end
 						end
 					end
 				end

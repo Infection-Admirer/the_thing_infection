@@ -71,7 +71,7 @@ function ENT:ApplyServerMutationVisuals()
 	self:StripHeadcrabBodygroups()
 
 	-- Preserve crisp sculpted proportions on the custom HL2 Amalgam model
-	if string.lower(self:GetModel() or "") == "models/the_thing/amalgam_thing_v3.mdl" then
+	if string.find(string.lower(self:GetModel() or ""), "amalgam_thing", 1, true) then
 		return
 	end
 

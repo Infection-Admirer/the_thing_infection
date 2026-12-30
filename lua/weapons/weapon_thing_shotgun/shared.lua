@@ -456,8 +456,10 @@ function SWEP:FireShotgunRound(owner, src, dir, isNPC)
 			if IsValid(ent) then
 				if ent:GetClass() == "ent_thing_dynamite_stick" and ent.Detonate and not ent.HasExploded then
 					ent:Detonate(atk)
+				elseif THE_THING and THE_THING.IsThingCorpseEntity and THE_THING.IsThingCorpseEntity(ent) then
+					THE_THING.BurnCorpseEntity(ent, isHeavy and 7 or 6)
 				elseif ent:IsNPC() or ent:IsPlayer() or (THE_THING and THE_THING.IsThingMonster and THE_THING.IsThingMonster(ent))
-					or ent:GetClass() == "prop_ragdoll" or ent:GetClass() == "ent_thing_fuelcan" then
+					or ent:GetClass() == "ent_thing_fuelcan" then
 					if ent.Ignite then ent:Ignite(isHeavy and 7 or 6) end
 				end
 			end

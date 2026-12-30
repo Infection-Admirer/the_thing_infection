@@ -91,6 +91,7 @@ function THE_THING.SeverThingLimb(target, limbKey, hitPos, dmgForce, attacker)
 	prop:Spawn()
 	prop:Activate()
 	prop:SetCollisionGroup(COLLISION_GROUP_DEBRIS_TRIGGER)
+	prop.IsThingDeadCorpse = true
 
 	local phys = prop:GetPhysicsObject()
 	if IsValid(phys) then
@@ -360,8 +361,30 @@ function THE_THING.DamageAndBreakDoor(door, attacker, dmgAmount, smashDir)
 			SafeRemoveEntityDelayed(flying, 24)
 		end
 
-		-- Unlink any paired double-door slave before removing this leaf so the remaining leaf stays valid
-		door:Remove()
+		-- Crash-proof deferred retirement: NEVER remove an active or paired CPropDoorRotating synchronously!
+		door:SetNotSolid(true)
+		door:SetCollisionGroup(COLLISION_GROUP_IN_VEHICLE)
+		timer.Simple(0, function()
+			if not IsValid(door) then return end
+			door:Fire("Unlock", "", 0)
+			door:Fire("Open", "", 0) -- keep any linked func_areaportal open
+			door:SetNoDraw(true)
+			door:AddEffects(EF_NODRAW)
+			door:DrawShadow(false)
+			door:SetNotSolid(true)
+			door:SetSolid(SOLID_NONE)
+			door:SetCollisionGroup(COLLISION_GROUP_IN_VEHICLE)
+			local dphys = door:GetPhysicsObject()
+			if IsValid(dphys) then
+				dphys:EnableCollisions(false)
+				dphys:EnableMotion(false)
+			end
+			timer.Simple(0.05, function()
+				if IsValid(door) then
+					door:Fire("Lock", "", 0)
+				end
+			end)
+		end)
 	else
 		door:EmitSound("physics/metal/metal_box_break1.wav", 100, math.random(78, 96), 1.0)
 		door:Fire("Unlock", "", 0)
@@ -456,18 +479,67 @@ function THE_THING.CreateThingExplosion(pos, radius, damage, attacker, inflictor
 	util.Effect("Explosion", ed, true, true)
 	util.ScreenShake(pos, 10, 8, 1.0, radius * 2.5)
 
-	-- Mark Things & corpses inside blast radius BEFORE blast damage so lethal blasts never spawn Spider-Heads or revivable corpses
+	-- Unified Thing / Severed-Limb / Human corpse recognition & burning helpers (handles BOTH prop_ragdoll and prop_physics!)
+function THE_THING.IsThingCorpseEntity(ent)
+	if not IsValid(ent) then return false end
+	if ent:GetClass() == "prop_ragdoll" then return true end
+	if ent.IsThingDeadCorpse then return true end
+	if THE_THING.DormantCorpses and THE_THING.DormantCorpses[ent] ~= nil then return true end
+	if THE_THING.EdibleCorpses and THE_THING.EdibleCorpses[ent] ~= nil then return true end
+	if THE_THING.PendingSeveredLimbs and THE_THING.PendingSeveredLimbs[ent] ~= nil then return true end
+	if THE_THING.PlayDeadThings and THE_THING.PlayDeadThings[ent] ~= nil then return true end
+	return false
+end
+
+function THE_THING.BurnCorpseEntity(ent, duration)
+	if not IsValid(ent) then return false end
+	duration = duration or 5
+
+	if THE_THING.PlayDeadThings and THE_THING.PlayDeadThings[ent] then
+		if THE_THING.WakePlayDeadThing then
+			ent:Ignite(duration)
+			THE_THING.WakePlayDeadThing(ent, true)
+			return true
+		end
+	end
+	if THE_THING.DormantCorpses and THE_THING.DormantCorpses[ent] then
+		THE_THING.IncinerateDormantCorpse(ent)
+		return true
+	end
+	if THE_THING.EdibleCorpses and THE_THING.EdibleCorpses[ent] then
+		THE_THING.IncinerateEdibleCorpse(ent)
+		return true
+	end
+	if THE_THING.PendingSeveredLimbs and THE_THING.PendingSeveredLimbs[ent] then
+		THE_THING.IncinerateSeveredLimb(ent)
+		return true
+	end
+	if ent.IsThingDeadCorpse or ent:GetClass() == "prop_ragdoll" then
+		if not ent.ThingCharred then
+			ent.ThingCharred = true
+			ent:SetMaterial(THE_THING.Config.Models.CharMaterial)
+			ent:SetColor(Color(34, 26, 24))
+			ent:EmitSound(THE_THING.Config.Sounds.WireSizzle, 80, math.random(84, 102), 0.85)
+			if ent.IsThingDeadCorpse then
+				SafeRemoveEntityDelayed(ent, 10)
+			end
+		end
+		if not ent:IsOnFire() then
+			ent:Ignite(duration)
+		end
+		return true
+	end
+	return false
+end
+
+-- Mark Things & corpses inside blast radius BEFORE blast damage so lethal blasts never spawn Spider-Heads or revivable corpses
 	for _, ent in ipairs(ents.FindInSphere(pos, radius)) do
 		if IsValid(ent) then
 			if THE_THING.IsThingMonster(ent) then
 				ent.LastBlastTime = CurTime()
 				ent.LastBurnTime = CurTime()
-			elseif THE_THING.DormantCorpses[ent] then
-				THE_THING.IncinerateDormantCorpse(ent)
-			elseif THE_THING.EdibleCorpses[ent] then
-				THE_THING.IncinerateEdibleCorpse(ent)
-			elseif THE_THING.PendingSeveredLimbs[ent] then
-				THE_THING.IncinerateSeveredLimb(ent)
+			elseif THE_THING.IsThingCorpseEntity(ent) then
+				THE_THING.BurnCorpseEntity(ent, 5)
 			elseif BREAKABLE_DOOR_CLASSES[ent:GetClass()] and ent:GetPos():DistToSqr(pos) <= ((radius * 0.90) ^ 2) then
 				if IsValid(ent.ThingBarricade) and not ent.ThingBarricade.IsBroken then
 					ent.ThingBarricade:ShatterBarricade(attacker)
@@ -612,23 +684,14 @@ hook.Add("EntityTakeDamage", "TheThing_CombatDamageRules", function(target, dmgi
 		return
 	end
 
-	-- 0. Dormant Thing corpses & unburned human corpses: fire permanently chars them so Things cannot revive or devour them!
-	local corpseRec = THE_THING.DormantCorpses[target]
-	if corpseRec and not corpseRec.burned and isFire then
-		THE_THING.IncinerateDormantCorpse(target)
-		if IsValid(attacker) and (attacker:IsPlayer() or attacker:IsNPC()) and THE_THING.BroadcastWitnessedTrust then
+	-- 0. Dormant Thing corpses, severed limbs, prop_physics corpses & unburned human corpses: fire permanently chars them!
+	if isFire and THE_THING.IsThingCorpseEntity(target) then
+		local wasDormant = THE_THING.DormantCorpses[target] and not THE_THING.DormantCorpses[target].burned
+		local wasLimb = THE_THING.PendingSeveredLimbs[target] ~= nil
+		THE_THING.BurnCorpseEntity(target, 5)
+		if wasDormant and IsValid(attacker) and (attacker:IsPlayer() or attacker:IsNPC()) and THE_THING.BroadcastWitnessedTrust then
 			THE_THING.BroadcastWitnessedTrust(attacker, target:WorldSpaceCenter(), 780, 15, "Burned an unburned Thing corpse", true)
-		end
-		return
-	end
-	local edibleRec = THE_THING.EdibleCorpses[target]
-	if edibleRec and not edibleRec.burned and isFire then
-		THE_THING.IncinerateEdibleCorpse(target)
-		return
-	end
-	if THE_THING.PendingSeveredLimbs[target] and isFire then
-		THE_THING.IncinerateSeveredLimb(target)
-		if IsValid(attacker) and (attacker:IsPlayer() or attacker:IsNPC()) and THE_THING.BroadcastWitnessedTrust then
+		elseif wasLimb and IsValid(attacker) and (attacker:IsPlayer() or attacker:IsNPC()) and THE_THING.BroadcastWitnessedTrust then
 			THE_THING.BroadcastWitnessedTrust(attacker, target:WorldSpaceCenter(), 720, 10, "Burned a severed Thing limb", true)
 		end
 		return
@@ -1010,6 +1073,7 @@ local function HandleThingKillOutcome(owner, rag, killer)
 				class = revClass or "npc_thing_assimilator",
 				model = mdl,
 				skin = skin,
+				bodygroups = IsValid(owner) and THE_THING.CaptureBodygroups and THE_THING.CaptureBodygroups(owner) or nil,
 				biomass = 0,
 				reviveAt = CurTime() + 15.0,
 				burned = false,
@@ -1067,6 +1131,7 @@ function THE_THING.KillNPCForSpiderRevive(victim, spider, delaySec)
 		class = revClass or "npc_thing_assimilator",
 		model = mdl,
 		skin = skin,
+		bodygroups = THE_THING.CaptureBodygroups and THE_THING.CaptureBodygroups(victim) or nil,
 		biomass = 0,
 		reviveAt = CurTime() + delaySec,
 		burned = false,
@@ -1112,6 +1177,7 @@ hook.Add("CreateEntityRagdoll", "TheThing_TrackEdibleCorpses", function(owner, r
 	THE_THING.EdibleCorpses[rag] = {
 		model = mdl,
 		skin = rag:GetSkin() or 0,
+		bodygroups = THE_THING.CaptureBodygroups and THE_THING.CaptureBodygroups(rag) or nil,
 		wasHusky = IsValid(owner) and owner:GetClass() == "npc_thing_husky",
 		createdAt = CurTime(),
 		burned = false,
@@ -1160,6 +1226,7 @@ function THE_THING.ProcessCorpseFeed(thing, rag)
 			spawned:SetAngles(Angle(0, math.random(0, 359), 0))
 			spawned.InitialVictimModel = rec.model
 			spawned.InitialVictimSkin = rec.skin
+			spawned.InitialBodygroups = rec.bodygroups
 			spawned.StartTransforming = true
 			spawned.StartErupted = rec.wasHusky
 			spawned:Spawn()
@@ -1223,6 +1290,7 @@ function THE_THING.CreateRevivableCorpse(deadThing, dmginfo)
 		corpse:Spawn()
 		corpse:Activate()
 		corpse:SetCollisionGroup(COLLISION_GROUP_DEBRIS_TRIGGER)
+		corpse.IsThingDeadCorpse = true
 		local phys = corpse:GetPhysicsObject()
 		if IsValid(phys) then
 			phys:Wake()
@@ -1277,10 +1345,12 @@ function THE_THING.CreateRevivableCorpse(deadThing, dmginfo)
 	end
 
 	local delay = math.Clamp(THE_THING.CVars.CorpseReviveTime:GetFloat(), 4, 60)
+	corpse.IsThingDeadCorpse = true
 	THE_THING.DormantCorpses[corpse] = {
 		class = deadThing:GetClass(),
 		model = deadThing.InitialVictimModel or nil,
 		skin = deadThing.InitialVictimSkin or deadThing:GetSkin() or 0,
+		bodygroups = deadThing.InitialBodygroups or (THE_THING.CaptureBodygroups and THE_THING.CaptureBodygroups(deadThing) or nil),
 		biomass = deadThing.GetBiomass and deadThing:GetBiomass() or 0,
 		reviveAt = CurTime() + delay,
 		reviveStyle = PickCorpseReviveStyle(deadThing:GetClass()),
@@ -1386,6 +1456,7 @@ timer.Create("TheThing_CorpseReviveLoop", 0.5, 0, function()
 						revived:SetAngles(Angle(0, math.random(0, 359), 0))
 						revived.InitialVictimModel = rec.model
 						revived.InitialVictimSkin = rec.skin
+						revived.InitialBodygroups = rec.bodygroups
 						revived.InitialBiomass = rec.biomass
 						revived.StartTransforming = true
 						revived.TransformDuration = 1.6

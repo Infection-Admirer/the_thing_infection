@@ -172,7 +172,34 @@ end
 function ENT:Think()
 	if SERVER then
 		self:SyncNPCTargetBullseye()
+		if not self.ThingVentCrawling and not self.HasDied and self:Health() > 0 then
+			local now = CurTime()
+			if now >= (self._NextSolidWallCheck or 0) then
+				self._NextSolidWallCheck = now + 1.0
+				self:CheckSolidWallTrap()
+			end
+		end
 	end
+end
+
+-- Auto-eject if ever trapped StartSolid inside a brush wall/floor/lintel (e.g. post-pounce or prop push)
+function ENT:CheckSolidWallTrap()
+	if not SERVER or self.ThingVentCrawling or self.HasDied or self:Health() <= 0 then return false end
+	if self.ThingVariant == "immobile" or self.ThingVariant == "trueform" then return false end
+	local myPos = self:GetPos()
+	local mins, maxs = self:GetCollisionBounds()
+	local tr = util.TraceHull({
+		start = myPos + Vector(0, 0, 2),
+		endpos = myPos + Vector(0, 0, 2),
+		mins = mins or Vector(-13, -13, 0),
+		maxs = maxs or Vector(13, 13, 68),
+		filter = { self, self.NPCTargetBullseye },
+		mask = MASK_NPCSOLID_BRUSHONLY,
+	})
+	if tr.StartSolid then
+		return self:UnstickFromAir()
+	end
+	return false
 end
 
 function ENT:RemoveNPCTargetBullseye()
@@ -185,6 +212,15 @@ end
 function ENT:OnRemove()
 	if SERVER then
 		self:RemoveNPCTargetBullseye()
+		local partner = self.ActiveMergePartner
+		self.ActiveMergePartner = nil
+		if IsValid(partner) then
+			partner.IsMergingOrSplitting = false
+			partner.ActiveMergePartner = nil
+			if partner.SetAnimState then partner:SetAnimState(0) end
+			partner:SetNWInt("TheThing_AnimState", 0)
+			if partner.SetMergeSplitEnd then partner:SetMergeSplitEnd(0) end
+		end
 	end
 end
 
@@ -227,22 +263,22 @@ function ENT:ApplyServerMutationVisuals()
 	end
 
 	local boneTweaks = {
-		["ValveBiped.Bip01_Head1"] = { scale = Vector(1.18, 1.32, 1.15), ang = Angle(18, -14, 24) },
-		["ValveBiped.Bip01_Neck1"] = { scale = Vector(1.45, 0.85, 0.85), ang = Angle(22, 0, -18) },
-		["ValveBiped.Bip01_Spine2"] = { scale = Vector(1.12, 1.25, 1.18), ang = Angle(14, 8, -10) },
-		["ValveBiped.Bip01_L_UpperArm"] = { scale = Vector(1.38, 0.85, 0.85), ang = Angle(-15, 22, 12) },
-		["ValveBiped.Bip01_R_UpperArm"] = { scale = Vector(1.45, 0.82, 0.82), ang = Angle(18, -26, -15) },
-		["ValveBiped.Bip01_L_Forearm"] = { scale = Vector(1.48, 0.78, 0.78), ang = Angle(0, 18, 0) },
-		["ValveBiped.Bip01_R_Forearm"] = { scale = Vector(1.52, 0.76, 0.76), ang = Angle(0, -22, 0) },
-		["ValveBiped.Bip01_L_Hand"] = { scale = Vector(1.55, 1.45, 1.45), ang = Angle(0, 0, 0) },
-		["ValveBiped.Bip01_R_Hand"] = { scale = Vector(1.60, 1.45, 1.45), ang = Angle(0, 0, 0) },
+		["ValveBiped.Bip01_Head1"] = { scale = Vector(1.18, 1.32, 1.15), ang = Angle(14, -10, 16) },
+		["ValveBiped.Bip01_Neck1"] = { scale = Vector(1.28, 0.88, 0.88), ang = Angle(12, 0, -10) },
+		["ValveBiped.Bip01_Spine2"] = { scale = Vector(1.10, 1.18, 1.14), ang = Angle(10, 4, -6) },
+		["ValveBiped.Bip01_L_UpperArm"] = { scale = Vector(1.16, 0.90, 0.90) },
+		["ValveBiped.Bip01_R_UpperArm"] = { scale = Vector(1.18, 0.90, 0.90) },
+		["ValveBiped.Bip01_L_Forearm"] = { scale = Vector(1.22, 0.86, 0.86) },
+		["ValveBiped.Bip01_R_Forearm"] = { scale = Vector(1.24, 0.86, 0.86) },
+		["ValveBiped.Bip01_L_Hand"] = { scale = Vector(1.32, 1.24, 1.24) },
+		["ValveBiped.Bip01_R_Hand"] = { scale = Vector(1.35, 1.24, 1.24) },
 	}
 
 	for bName, data in pairs(boneTweaks) do
 		local b = self:LookupBone(bName)
 		if b and b >= 0 then
 			self:ManipulateBoneScale(b, data.scale)
-			self:ManipulateBoneAngles(b, data.ang)
+			if data.ang then self:ManipulateBoneAngles(b, data.ang) end
 		end
 	end
 end
@@ -253,6 +289,15 @@ function ENT:PlaySafeActivity(preferredList)
 		if seq and seq >= 0 then
 			if self:GetActivity() ~= act then
 				self:StartActivity(act)
+			end
+			return true
+		end
+	end
+	for _, fb in ipairs({ ACT_WALK, ACT_IDLE }) do
+		local seq = self:SelectWeightedSequence(fb)
+		if seq and seq >= 0 then
+			if self:GetActivity() ~= fb then
+				self:StartActivity(fb)
 			end
 			return true
 		end
@@ -1662,6 +1707,8 @@ function ENT:PerformMergeWith(partner)
 	local endT = CurTime() + dur
 	self.IsMergingOrSplitting = true
 	partner.IsMergingOrSplitting = true
+	self.ActiveMergePartner = partner
+	partner.ActiveMergePartner = self
 	self.NextMergeTime = endT + 16.0
 	partner.NextMergeTime = endT + 16.0
 	self:SetAnimState(THE_THING.ANIM_MERGING or 3)
@@ -1710,6 +1757,7 @@ function ENT:PerformMergeWith(partner)
 
 	if IsValid(self) then
 		self.IsMergingOrSplitting = false
+		self.ActiveMergePartner = nil
 		self:SetAnimState(0)
 		self:SetNWInt("TheThing_AnimState", 0)
 		self:SetMergeSplitEnd(0)
@@ -1717,6 +1765,7 @@ function ENT:PerformMergeWith(partner)
 	end
 	if IsValid(partner) then
 		partner.IsMergingOrSplitting = false
+		partner.ActiveMergePartner = nil
 		partner:SetAnimState(0)
 		partner:SetNWInt("TheThing_AnimState", 0)
 		partner:SetMergeSplitEnd(0)
@@ -1820,6 +1869,9 @@ function ENT:PerformSplitThing()
 	if IsValid(child) then
 		child:SetPos(spawnPos)
 		child:SetAngles(Angle(0, self:GetAngles().y, 0))
+		child.InitialVictimModel = self.InitialVictimModel or self:GetModel()
+		child.InitialVictimSkin = self.InitialVictimSkin or self:GetSkin() or 0
+		child.InitialBodygroups = self.InitialBodygroups or (THE_THING.CaptureBodygroups and THE_THING.CaptureBodygroups(self) or nil)
 		child.InitialEnemy = IsValid(self.Enemy) and self.Enemy or nil
 		child.StartTransforming = true
 		child.TransformDuration = 1.0
@@ -2011,6 +2063,7 @@ function ENT:CollapseToDeadBody(dmginfo, isCharred, wasBlastKill)
 			rag:Spawn()
 			rag:Activate()
 			rag:SetCollisionGroup(COLLISION_GROUP_DEBRIS)
+			rag.IsThingDeadCorpse = true
 			if isCharred then rag:Ignite(4) end
 
 			local force = (dmginfo and dmginfo:GetDamageForce()) or vector_origin
@@ -2063,6 +2116,7 @@ function ENT:CollapseToDeadBody(dmginfo, isCharred, wasBlastKill)
 		corpse:Spawn()
 		corpse:Activate()
 		corpse:SetCollisionGroup(COLLISION_GROUP_DEBRIS)
+		corpse.IsThingDeadCorpse = true
 		if isCharred then
 			corpse:Ignite(4)
 		end
@@ -2477,6 +2531,14 @@ end
 
 function ENT:RunBehaviour()
 	while IsValid(self) do
+		-- Self-healing guard so a killed/removed merge partner can never leave this Thing locked
+		if self.IsMergingOrSplitting and CurTime() > ((self.GetMergeSplitEnd and self:GetMergeSplitEnd() or 0) + 1.0) then
+			self.IsMergingOrSplitting = false
+			self.ActiveMergePartner = nil
+			if self.SetAnimState then self:SetAnimState(0) end
+			self:SetNWInt("TheThing_AnimState", 0)
+			if self.SetMergeSplitEnd then self:SetMergeSplitEnd(0) end
+		end
 		if THE_THING.IsAIDisabled and THE_THING.IsAIDisabled() then
 			self.loco:SetDesiredSpeed(0)
 			self.loco:SetVelocity(vector_origin)

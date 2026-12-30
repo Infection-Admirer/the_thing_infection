@@ -14,17 +14,32 @@ ENT.StartsDocile = false
 function ENT:SetupThingStats()
 	local stats = THE_THING.Config.Stats.Assimilator
 	local hasVictim = isstring(self.InitialVictimModel) and self.InitialVictimModel ~= ""
-	local vis = (self.ForcedVisualVariant and self.ForcedVisualVariant > 0) and self.ForcedVisualVariant or nil
-	if not vis then
-		if hasVictim and math.Rand(0, 1) < 0.5 then
-			vis = 1
-		else
-			vis = math.random(1, 4)
-		end
-	end
+	local vis = (self.ForcedVisualVariant and self.ForcedVisualVariant > 0) and self.ForcedVisualVariant or math.random(1, 4)
 	self:SetVisualVariant(vis)
 
-	if vis == 2 then
+	if hasVictim then
+		local mdl = THE_THING.ResolveNPCModel and THE_THING.ResolveNPCModel(self.InitialVictimModel) or self.InitialVictimModel
+		if not mdl or not util.IsValidModel(mdl) then
+			mdl = THE_THING.RandomFrom(THE_THING.Config.Models.AssimilatorFallback)
+		end
+		self:SetModel(mdl)
+		self:SetSkin(self.InitialVictimSkin or 0)
+		if istable(self.InitialBodygroups) then
+			for idx, val in pairs(self.InitialBodygroups) do
+				self:SetBodygroup(idx, val)
+			end
+		end
+		if vis == 2 then
+			self:SetModelScale(1.0, 0)
+			self:SetColor(Color(215, 165, 162))
+		elseif vis == 3 then
+			self:SetModelScale(1.02, 0)
+			self:SetColor(Color(208, 162, 162))
+		elseif vis == 4 then
+			self:SetModelScale(1.04, 0)
+			self:SetColor(Color(198, 142, 140))
+		end
+	elseif vis == 2 then
 		local medPool = { "models/Humans/Group03m/male_05.mdl", "models/Humans/Group03m/female_02.mdl" }
 		local chosen = THE_THING.RandomFrom(medPool)
 		self:SetModel(util.IsValidModel(chosen) and chosen or "models/Humans/Group03/male_04.mdl")
@@ -46,22 +61,8 @@ function ENT:SetupThingStats()
 		self:SetModelScale(1.04, 0)
 		self:SetColor(Color(198, 142, 140))
 	else
-		local mdl = self.InitialVictimModel
-		if mdl and THE_THING.ResolveNPCModel then
-			mdl = THE_THING.ResolveNPCModel(mdl)
-		end
-		if not mdl or not util.IsValidModel(mdl) then
-			mdl = THE_THING.RandomFrom(THE_THING.Config.Models.AssimilatorFallback)
-		end
+		local mdl = THE_THING.RandomFrom(THE_THING.Config.Models.AssimilatorFallback)
 		self:SetModel(mdl)
-		if self.InitialVictimSkin then
-			self:SetSkin(self.InitialVictimSkin)
-		end
-		if istable(self.InitialBodygroups) then
-			for idx, val in pairs(self.InitialBodygroups) do
-				self:SetBodygroup(idx, val)
-			end
-		end
 	end
 	self:StripHeadcrabBodygroups()
 
