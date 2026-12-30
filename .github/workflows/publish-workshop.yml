@@ -1,0 +1,60 @@
+name: Publish to Steam Workshop
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      changelog:
+        description: Optional changelog note for this Workshop update
+        required: false
+        type: string
+        default: ""
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: Run Tier 1 test suite
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Run Tier 1 Python test suite
+        run: python -m unittest discover -s tests -t . -v
+
+  publish:
+    name: Publish addon to Steam Workshop
+    needs: test
+    if: github.event_name == 'workflow_dispatch' || !github.event.release.prerelease
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Verify required Steam Workshop secrets
+        env:
+          STEAM_USERNAME: ${{ secrets.STEAM_USERNAME }}
+          STEAM_VDF: ${{ secrets.STEAM_VDF }}
+          STEAM_WORKSHOP_ID: ${{ secrets.STEAM_WORKSHOP_ID }}
+        run: |
+          missing=()
+          [ -z "$STEAM_USERNAME" ] && missing+=("STEAM_USERNAME")
+          [ -z "$STEAM_VDF" ] && missing+=("STEAM_VDF")
+          [ -z "$STEAM_WORKSHOP_ID" ] && missing+=("STEAM_WORKSHOP_ID")
+          if [ "${#missing[@]}" -gt 0 ]; then
+            echo "::error::Missing required GitHub Actions secret(s): ${missing[*]}"
+            echo "See STEAM_WORKSHOP.md for setup instructions."
+            exit 1
+          fi
+
+      - name: Pack & upload to Steam Workshop
+        uses: gmod-workshop/workshop-upload@v1
+        with:
+          username: ${{ secrets.STEAM_USERNAME }}
+          vdf: ${{ secrets.STEAM_VDF }}
+          id: ${{ secrets.STEAM_WORKSHOP_ID }}
+          folder: .
+          markdown-changelog: ${{ github.event.release.body || inputs.changelog || format('Release {0}', github.ref_name) }}
