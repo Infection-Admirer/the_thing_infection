@@ -283,26 +283,75 @@ function ENT:ApplyServerMutationVisuals()
 	end
 end
 
-function ENT:PlaySafeActivity(preferredList)
-	for _, act in ipairs(preferredList) do
-		local seq = self:SelectWeightedSequence(act)
-		if seq and seq >= 0 then
-			if self:GetActivity() ~= act then
-				self:StartActivity(act)
-			end
-			return true
-		end
+local ACTIVITY_FALLBACKS = {
+	[ACT_WALK]        = { ACT_WALK, ACT_WALK_RIFLE, ACT_WALK_AIM_RIFLE, ACT_HL2MP_WALK },
+	[ACT_RUN]         = { ACT_RUN, ACT_RUN_RIFLE, ACT_RUN_AIM_RIFLE, ACT_HL2MP_RUN, ACT_HL2MP_RUN_ZOMBIE },
+	[ACT_WALK_CROUCH] = { ACT_WALK_CROUCH, ACT_WALK_CROUCH_RIFLE, ACT_RUN_CROUCH_RIFLE, ACT_HL2MP_WALK_CROUCH },
+}
+
+local MODEL_UNARMED_ACTS = {}
+local function ResolveUnarmedActivity(ent, seqName)
+	local mdl = string.lower(ent:GetModel() or "")
+	local cache = MODEL_UNARMED_ACTS[mdl]
+	if not cache then
+		cache = {}
+		MODEL_UNARMED_ACTS[mdl] = cache
 	end
-	for _, fb in ipairs({ ACT_WALK, ACT_IDLE }) do
-		local seq = self:SelectWeightedSequence(fb)
-		if seq and seq >= 0 then
-			if self:GetActivity() ~= fb then
-				self:StartActivity(fb)
-			end
-			return true
+	local cached = cache[seqName]
+	if cached ~= nil then
+		return cached or nil
+	end
+	local seq = ent:LookupSequence(seqName)
+	local actId = (seq and seq >= 0) and ent:GetSequenceActivity(seq) or -1
+	if isnumber(actId) and actId > 0 then
+		cache[seqName] = actId
+		return actId
+	end
+	cache[seqName] = false
+	return nil
+end
+
+local function TryStartAct(ent, cand)
+	if not isnumber(cand) then return false end
+	local seq = ent:SelectWeightedSequence(cand)
+	if seq and seq >= 0 then
+		if ent:GetActivity() ~= cand then
+			ent:StartActivity(cand)
 		end
+		return true
 	end
 	return false
+end
+
+function ENT:PlaySafeActivity(preferredList)
+	for _, act in ipairs(preferredList) do
+		if act == ACT_IDLE then
+			local idleUnarmed = ResolveUnarmedActivity(self, "Idle_Unarmed")
+			if idleUnarmed and TryStartAct(self, idleUnarmed) then return true end
+			if TryStartAct(self, ACT_IDLE) then return true end
+		elseif act == ACT_WALK then
+			if TryStartAct(self, ACT_WALK) then return true end
+			local walkUnarmed = ResolveUnarmedActivity(self, "WalkUnarmed_all")
+			if walkUnarmed and TryStartAct(self, walkUnarmed) then return true end
+			for _, cand in ipairs({ ACT_WALK_RIFLE, ACT_WALK_AIM_RIFLE, ACT_HL2MP_WALK }) do
+				if TryStartAct(self, cand) then return true end
+			end
+		else
+			local candidates = ACTIVITY_FALLBACKS[act] or { act }
+			for _, cand in ipairs(candidates) do
+				if TryStartAct(self, cand) then return true end
+			end
+		end
+	end
+	if TryStartAct(self, ACT_WALK) then return true end
+	local walkUnarmed = ResolveUnarmedActivity(self, "WalkUnarmed_all")
+	if walkUnarmed and TryStartAct(self, walkUnarmed) then return true end
+	for _, fb in ipairs({ ACT_WALK_RIFLE, ACT_RUN, ACT_RUN_RIFLE }) do
+		if TryStartAct(self, fb) then return true end
+	end
+	local idleUnarmed = ResolveUnarmedActivity(self, "Idle_Unarmed")
+	if idleUnarmed and TryStartAct(self, idleUnarmed) then return true end
+	return TryStartAct(self, ACT_IDLE)
 end
 
 function ENT:IsValidPrey(ent)

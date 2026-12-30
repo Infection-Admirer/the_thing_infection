@@ -223,6 +223,19 @@ class TestLuaStatic(unittest.TestCase):
             "DrawCreatureHorror must not call ManipulateBoneAngles; keep sh_thing_anims.lua as the single bone-rotation owner.",
         )
 
+    def test_play_safe_activity_supports_combine_soldier_locomotion(self) -> None:
+        """models/combine_soldier.mdl lacks ACT_WALK/ACT_RUN/ACT_WALK_CROUCH and needs *_RIFLE fallbacks."""
+        text = (LUA_ROOT / "entities" / "npc_thing_base" / "shared.lua").read_text(
+            encoding="utf-8", errors="replace"
+        )
+        self.assertIn("ACTIVITY_FALLBACKS", text)
+        for act_name in ("ACT_WALK_RIFLE", "ACT_RUN_RIFLE", "ACT_WALK_CROUCH_RIFLE", "WalkUnarmed_all", "Idle_Unarmed"):
+            self.assertIn(
+                act_name,
+                text,
+                f"npc_thing_base PlaySafeActivity must support {act_name} for Combine Soldier models.",
+            )
+
 
 if __name__ == "__main__":
     unittest.main()
