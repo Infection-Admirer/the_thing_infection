@@ -247,8 +247,6 @@ local function EnsureHorrorProps(ent)
 				addProp("models/the_thing/norris_stalker_claws.mdl", "norris_claw_l", 2, nil, true)
 			end
 		end
-		addProp("models/Gibs/HGIBS_spine.mdl", "spine", 1, Color(195, 78, 80))
-		addProp("models/Gibs/HGIBS_scapula.mdl", "split_shoulder", 1, Color(170, 56, 58))
 	elseif variant == "spitter" then
 		-- Upgraded custom Bile-Spitter glands & connected corrosive mandibles (v2)!
 		if HasClientModel("models/the_thing/spitter_bile_sacs.mdl") then
@@ -475,7 +473,7 @@ local function DrawCreatureHorror(ent, variant, now)
 				local isBlair = (variant == "blair" or variant == "amalgam")
 				local scale = (isBlair and 1.45 or 1.05) * growFrac
 				local chestPos = spinePos + sFwd * (isBlair and 4.5 or 2.5) + sRight * (side * (isBlair and 6.5 or 3.5)) + sUp * (isBlair and 1.5 or 0.8)
-				local ribAng = Angle(spineAng.p + 25 + math.sin(now * (isTransforming and 24 or 4) + idx) * (isTransforming and 22 or 8), spineAng.y + side * 52, spineAng.r + side * 35)
+				local ribAng = Angle(spineAng.p + 25 + math.sin(now * (isTransforming and 24 or 4) + idx) * (isTransforming and 22 or 2.5), spineAng.y + side * 52, spineAng.r + side * 35)
 				cs:SetPos(chestPos)
 				cs:SetAngles(ribAng)
 				cs:SetModelScale(scale, 0)
@@ -483,7 +481,7 @@ local function DrawCreatureHorror(ent, variant, now)
 			elseif role == "spine" then
 				local isBlair = (variant == "blair" or variant == "amalgam")
 				local backPos = spinePos - sFwd * (isBlair and 5.5 or 3.8) + sUp * (isBlair and 6.5 or 4.5)
-				local spAng = Angle(spineAng.p - 35 + math.sin(now * (isTransforming and 22 or 5)) * (isTransforming and 20 or 10), spineAng.y + 180, spineAng.r + math.cos(now * 4) * 14)
+				local spAng = Angle(spineAng.p - 35 + math.sin(now * (isTransforming and 22 or 5)) * (isTransforming and 20 or 3), spineAng.y + 180, spineAng.r + math.cos(now * 4) * 4)
 				cs:SetPos(backPos)
 				cs:SetAngles(spAng)
 				cs:SetModelScale((isBlair and 1.38 or 1.02) * growFrac, 0)
@@ -496,41 +494,40 @@ local function DrawCreatureHorror(ent, variant, now)
 				cs:DrawModel()
 			elseif role == "palmer_maw" then
 				cs:SetPos(spinePos + sFwd * 2.8 + sUp * 0.6)
-				cs:SetAngles(Angle(spineAng.p + math.sin(now * 6) * 4, spineAng.y, spineAng.r))
+				cs:SetAngles(Angle(spineAng.p + math.sin(now * 5.5) * 1.5, spineAng.y, spineAng.r))
 				cs:SetModelScale(((variant == "blair" or variant == "amalgam") and 1.28 or 1.10) * growFrac, 0)
 				cs:DrawModel()
 			elseif role == "norris_chest" then
 				local a = StaticPropAngle(spineAng)
-				a:RotateAroundAxis(sRight, math.sin(now * 8) * 4)
-				cs:SetPos(spinePos + sFwd * 1.6 + sUp * 0.2)
+				a:RotateAroundAxis(sRight, math.sin(now * 5.5) * 1.5)
+				cs:SetPos(spinePos + sFwd * 4.2 + sUp * 0.2)
 				cs:SetAngles(a)
 				cs:SetModelScale(1.06 * growFrac, 0)
 				cs:DrawModel()
 			elseif role == "spitter_sacs_mdl" then
 				local throb = 1.0 + math.sin(now * 6.5) * 0.07
 				local a = StaticPropAngle(spineAng)
-				a:RotateAroundAxis(sRight, math.sin(now * 4) * 3)
+				a:RotateAroundAxis(sRight, math.sin(now * 4) * 1.2)
 				cs:SetPos(spinePos + sFwd * 5.8 + sUp * 0.4)
 				cs:SetAngles(a)
 				cs:SetModelScale(1.16 * throb * growFrac, 0)
 				cs:DrawModel()
 			elseif role == "spitter_jaw_mdl" then
 				local a = StaticPropAngle(headAng)
-				a:RotateAroundAxis(hRight, math.sin(now * 9) * 5)
 				cs:SetPos(headPos + hFwd * 4.6 - hUp * 1.4)
 				cs:SetAngles(a)
 				cs:SetModelScale(1.12 * growFrac, 0)
 				cs:DrawModel()
 			elseif role == "blair_crown" then
 				local a = StaticPropAngle(spineAng)
-				a:RotateAroundAxis(sRight, math.sin(now * 3.8) * 3)
+				a:RotateAroundAxis(sRight, math.sin(now * 3.8) * 1.2)
 				cs:SetPos(spinePos - sFwd * 1.8 + sUp * 3.2)
 				cs:SetAngles(a)
 				cs:SetModelScale(1.18 * growFrac, 0)
 				cs:DrawModel()
 			elseif role == "amalgam_torso" then
 				cs:SetPos(spinePos + sFwd * 2.4 + sUp * 2.0)
-				cs:SetAngles(Angle(spineAng.p + math.sin(now * 4.5) * 3, spineAng.y, spineAng.r))
+				cs:SetAngles(Angle(spineAng.p + math.sin(now * 4.5) * 1.2, spineAng.y, spineAng.r))
 				cs:SetModelScale(1.16 * growFrac, 0)
 				cs:DrawModel()
 			elseif role == "bennings_claw" or role == "bennings_claw_l" or role == "norris_claw_r" or role == "norris_claw_l" or role == "blair_claw_r" or role == "blair_claw_l" or role == "amalgam_scythe_r" or role == "amalgam_scythe_l" then
@@ -566,7 +563,7 @@ local function DrawCreatureHorror(ent, variant, now)
 				cs:DrawModel()
 			elseif role == "split_head2" then
 				cs:SetPos(headPos + hRight * 5.2 + hFwd * 1.8 + hUp * 1.2)
-				cs:SetAngles(Angle(headAng.p - 12 + math.sin(now * 7) * 5, headAng.y - 12, headAng.r + 18))
+				cs:SetAngles(Angle(headAng.p - 12, headAng.y - 12, headAng.r + 18))
 				cs:SetModelScale(1.36 * growFrac, 0)
 				cs:DrawModel()
 			elseif role == "split_bridge" then
@@ -581,17 +578,17 @@ local function DrawCreatureHorror(ent, variant, now)
 				cs:DrawModel()
 			elseif role == "blair_crest" then
 				cs:SetPos(spinePos + sFwd * 3.0 + sUp * 2.0)
-				cs:SetAngles(Angle(spineAng.p + math.sin(now * 4) * 3, spineAng.y, spineAng.r))
+				cs:SetAngles(Angle(spineAng.p + math.sin(now * 4) * 1.2, spineAng.y, spineAng.r))
 				cs:SetModelScale(1.16 * growFrac, 0)
 				cs:DrawModel()
 			elseif role == "blair_head_main" then
 				cs:SetPos(headPos + hFwd * 1.0 + hUp * 1.0)
-				cs:SetAngles(Angle(headAng.p + 10 + math.sin(now * 4) * 6, headAng.y + math.cos(now * 3) * 8, headAng.r + 12))
+				cs:SetAngles(Angle(headAng.p + 10, headAng.y, headAng.r + 12))
 				cs:SetModelScale(1.65 * growFrac, 0)
 				cs:DrawModel()
 			elseif role == "blair_skull2" then
 				cs:SetPos(spinePos + sRight * 13 + sUp * 11 + sFwd * 3.5)
-				cs:SetAngles(Angle(spineAng.p - 18 + math.sin(now * 5) * 8, spineAng.y - 22, spineAng.r - 16))
+				cs:SetAngles(Angle(spineAng.p - 18, spineAng.y - 22, spineAng.r - 16))
 				cs:SetModelScale(1.52 * growFrac, 0)
 				cs:DrawModel()
 			elseif role == "dog_rib" then
