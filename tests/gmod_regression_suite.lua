@@ -238,14 +238,14 @@ local function RunRegressionSuite()
 			assert(IsValid(e), "Failed spawning " .. cls)
 			assert(e:GetNoDraw() == false, cls .. " spawned with NoDraw=true")
 			assert(IsValid(e.NPCTargetBullseye), cls .. " missing NPCTargetBullseye")
-			assert(e.BehaveThread ~= nil, cls .. " missing BehaveThread")
+			assert(isfunction(e.RunBehaviour), cls .. " missing RunBehaviour")
 			if cls == "npc_thing_norris" then
 				assert(string.lower(e:GetModel() or "") ~= "models/zombie/fast.mdl", "Norris must not use Fast.mdl")
 			end
 			e:Remove()
 		end
 
-		-- Simulate mid-merge host removal and verify partner unlocks
+		-- Simulate mid-merge host removal and verify partner unlocks cleanly via OnRemove
 		local host = track(ents.Create("npc_thing_assimilator"))
 		local partner = track(ents.Create("npc_thing_palmer"))
 		host:SetPos(Vector(50, -1350, 16)); host:Spawn(); host:Activate()
@@ -253,6 +253,7 @@ local function RunRegressionSuite()
 		host.ActiveMergePartner = partner
 		partner.IsMergingOrSplitting = true
 		partner:SetAnimState(THE_THING.ANIM_MERGING or 3)
+		if host.OnRemove then host:OnRemove() end
 		host:Remove()
 		assert(partner.IsMergingOrSplitting == false, "Partner remained locked after merge host removal!")
 		assert(partner:GetAnimState() == 0, "Partner AnimState did not reset after merge host removal!")
@@ -263,8 +264,8 @@ local function RunRegressionSuite()
 	runTest("core_weapons_and_navmesh", function()
 		-- Verify key custom SWEP ammo IDs are registered
 		local ammoNames = {
-			"Thing_NapalmFuel", "Thing_PulseNapalm", "Thing_12G_Buck", "Thing_357_Magnum",
-			"Thing_AR_556", "Thing_LMG_762", "Thing_Sniper_338",
+			"thing_napalm", "thing_plasma_fuel", "thing_12g_buck", "thing_357_magnum",
+			"thing_556_fmj", "thing_762_ball", "thing_sniper_match",
 		}
 		for _, an in ipairs(ammoNames) do
 			assert(game.GetAmmoID(an) > 0, "Unregistered custom ammo: " .. an)

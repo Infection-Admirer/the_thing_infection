@@ -140,6 +140,19 @@ class TestLuaStatic(unittest.TestCase):
             [],
             f"Fire/incendiary source bypasses unified corpse helper:\n" + "\n".join(offenders),
         )
+        combat_src = (LUA_ROOT / "the_thing" / "sv_combat_hooks.lua").read_text(
+            encoding="utf-8", errors="replace"
+        )
+        self.assertRegex(
+            combat_src,
+            r"(?m)^function THE_THING\.IsThingCorpseEntity\(",
+            "THE_THING.IsThingCorpseEntity must be defined at top-level scope",
+        )
+        self.assertRegex(
+            combat_src,
+            r"(?m)^function THE_THING\.BurnCorpseEntity\(",
+            "THE_THING.BurnCorpseEntity must be defined at top-level scope",
+        )
 
     def test_humanoid_setup_preserves_initial_victim_model(self) -> None:
         """Regression guard for Bug #3: vis variant must not overwrite InitialVictimModel."""

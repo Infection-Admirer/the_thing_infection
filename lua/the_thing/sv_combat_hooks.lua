@@ -465,21 +465,7 @@ local function IsFireOrExplosiveDamage(ent, dmginfo)
 	return false
 end
 
--- Unified Thing-killing explosion helper: deals DMG_BLAST, prevents Thing resurrection, obliterates dormant corpses, and chain-ignites nearby unlit dynamite/fuel!
-function THE_THING.CreateThingExplosion(pos, radius, damage, attacker, inflictor, firePatchCount)
-	if not SERVER then return end
-	radius = radius or 280
-	damage = damage or 175
-	firePatchCount = firePatchCount or 2
-
-	local ed = EffectData()
-	ed:SetOrigin(pos)
-	ed:SetScale(1.2)
-	ed:SetMagnitude(2)
-	util.Effect("Explosion", ed, true, true)
-	util.ScreenShake(pos, 10, 8, 1.0, radius * 2.5)
-
-	-- Unified Thing / Severed-Limb / Human corpse recognition & burning helpers (handles BOTH prop_ragdoll and prop_physics!)
+-- Unified Thing / Severed-Limb / Human corpse recognition & burning helpers (handles BOTH prop_ragdoll and prop_physics!)
 function THE_THING.IsThingCorpseEntity(ent)
 	if not IsValid(ent) then return false end
 	if ent:GetClass() == "prop_ragdoll" then return true end
@@ -532,7 +518,21 @@ function THE_THING.BurnCorpseEntity(ent, duration)
 	return false
 end
 
--- Mark Things & corpses inside blast radius BEFORE blast damage so lethal blasts never spawn Spider-Heads or revivable corpses
+-- Unified Thing-killing explosion helper: deals DMG_BLAST, prevents Thing resurrection, obliterates dormant corpses, and chain-ignites nearby unlit dynamite/fuel!
+function THE_THING.CreateThingExplosion(pos, radius, damage, attacker, inflictor, firePatchCount)
+	if not SERVER then return end
+	radius = radius or 280
+	damage = damage or 175
+	firePatchCount = firePatchCount or 2
+
+	local ed = EffectData()
+	ed:SetOrigin(pos)
+	ed:SetScale(1.2)
+	ed:SetMagnitude(2)
+	util.Effect("Explosion", ed, true, true)
+	util.ScreenShake(pos, 10, 8, 1.0, radius * 2.5)
+
+	-- Mark Things & corpses inside blast radius BEFORE blast damage so lethal blasts never spawn Spider-Heads or revivable corpses
 	for _, ent in ipairs(ents.FindInSphere(pos, radius)) do
 		if IsValid(ent) then
 			if THE_THING.IsThingMonster(ent) then

@@ -72,14 +72,14 @@ if CLIENT then
 		local t = now * (6.2 + runFrac * 5.2) + seed
 
 		if variant == "assimilator" then
-			-- Erratic jerking sprint with mirrored shoulder/elbow angles + wide twin-arm flail slash
+			-- Erratic jerking sprint (ValveBiped arms: pitch=abduction, yaw<0=forward swing & forward elbow bend!)
 			local twitch = math.sin(t * 1.8) * math.cos(t * 0.7)
 			AddBoneAng(ent, "ValveBiped.Bip01_Spine2", Angle(12 * runFrac + atkFrac * 20, twitch * 10 * runFrac, math.sin(t) * 8 * runFrac))
 			AddBoneAng(ent, "ValveBiped.Bip01_Head1",  Angle(12 + twitch * 14, -10 + math.sin(t * 2.1) * 14 * runFrac, 14 + twitch * 12))
-			AddBoneAng(ent, "ValveBiped.Bip01_L_UpperArm", Angle(math.sin(t) * 14 * runFrac - atkFrac * 34, 8 + atkFrac * 18, 6))
-			AddBoneAng(ent, "ValveBiped.Bip01_R_UpperArm", Angle(-math.sin(t) * 14 * runFrac - atkFrac * 34, -8 - atkFrac * 18, -6))
-			AddBoneAng(ent, "ValveBiped.Bip01_L_Forearm",  Angle(0, 10 + atkFrac * 16, 0))
-			AddBoneAng(ent, "ValveBiped.Bip01_R_Forearm",  Angle(0, -10 - atkFrac * 16, 0))
+			AddBoneAng(ent, "ValveBiped.Bip01_L_UpperArm", Angle(4, -10 + math.sin(t) * 18 * runFrac - atkFrac * 42, 4))
+			AddBoneAng(ent, "ValveBiped.Bip01_R_UpperArm", Angle(-4, -10 - math.sin(t) * 18 * runFrac - atkFrac * 42, -4))
+			AddBoneAng(ent, "ValveBiped.Bip01_L_Forearm",  Angle(0, -14 - atkFrac * 20, 0))
+			AddBoneAng(ent, "ValveBiped.Bip01_R_Forearm",  Angle(0, -14 - atkFrac * 20, 0))
 
 		elseif variant == "palmer" then
 			-- Violent backward-arched spine sprint thrusting the Chest-Maw forward + torso-snap jaw-lunge
@@ -88,8 +88,10 @@ if CLIENT then
 			AddBoneAng(ent, "ValveBiped.Bip01_Spine2", Angle(-10 * runFrac + atkFrac * 28, -heave * 8 * runFrac, 0))
 			AddBoneAng(ent, "ValveBiped.Bip01_Neck1",  Angle(-22 - atkFrac * 18, 0, 10))
 			AddBoneAng(ent, "ValveBiped.Bip01_Head1",  Angle(-38 + heave * 10, 12 + math.sin(t * 1.7) * 10, 16))
-			AddBoneAng(ent, "ValveBiped.Bip01_L_UpperArm", Angle(-10 + heave * 14 * runFrac - atkFrac * 26, 12, 8))
-			AddBoneAng(ent, "ValveBiped.Bip01_R_UpperArm", Angle(-10 - heave * 14 * runFrac - atkFrac * 26, -12, -8))
+			AddBoneAng(ent, "ValveBiped.Bip01_L_UpperArm", Angle(6, -12 + heave * 14 * runFrac - atkFrac * 34, 4))
+			AddBoneAng(ent, "ValveBiped.Bip01_R_UpperArm", Angle(-6, -12 - heave * 14 * runFrac - atkFrac * 34, -4))
+			AddBoneAng(ent, "ValveBiped.Bip01_L_Forearm",  Angle(0, -12 - atkFrac * 18, 0))
+			AddBoneAng(ent, "ValveBiped.Bip01_R_Forearm",  Angle(0, -12 - atkFrac * 18, 0))
 
 		elseif variant == "splitface" then
 			-- Heavy limping lurch with oversized Bennings right arm + overhead cleave
@@ -97,21 +99,22 @@ if CLIENT then
 			AddBoneAng(ent, "ValveBiped.Bip01_Pelvis", Angle(0, limp * 7 * runFrac, limp * 8 * runFrac))
 			AddBoneAng(ent, "ValveBiped.Bip01_Spine2", Angle(14 * runFrac + atkFrac * 24, -6 - limp * 10 * runFrac, -8 + limp * 7 * runFrac))
 			AddBoneAng(ent, "ValveBiped.Bip01_Head1",  Angle(10 + limp * 8, -18 + math.sin(t * 1.3) * 12, 12))
-			AddBoneAng(ent, "ValveBiped.Bip01_R_UpperArm", Angle(-8 - atkFrac * 52 + limp * 12 * runFrac, -10 - atkFrac * 14, -8))
-			AddBoneAng(ent, "ValveBiped.Bip01_R_Forearm",  Angle(0, -10 - atkFrac * 18, 0))
-			AddBoneAng(ent, "ValveBiped.Bip01_L_UpperArm", Angle(-8 - limp * 12 * runFrac, 10, 8))
+			AddBoneAng(ent, "ValveBiped.Bip01_R_UpperArm", Angle(-4, -14 - atkFrac * 52 + limp * 14 * runFrac, -4))
+			AddBoneAng(ent, "ValveBiped.Bip01_R_Forearm",  Angle(0, -16 - atkFrac * 22, 0))
+			AddBoneAng(ent, "ValveBiped.Bip01_L_UpperArm", Angle(4, -8 - limp * 14 * runFrac, 4))
+			AddBoneAng(ent, "ValveBiped.Bip01_L_Forearm",  Angle(0, -10, 0))
 
 		elseif variant == "norris" then
-			-- Low predatory hunch-scuttle with natural forward-held twin scythe forearms + alternating X-slash
+			-- Low predatory hunch-scuttle with natural forward-held twin scythe forearms + alternating slash
 			local alt = (math.floor(lastAtk * 3) % 2 == 0) and 1 or -1
 			local sc = math.sin(t * 1.45)
-			AddBoneAng(ent, "ValveBiped.Bip01_Spine1", Angle(16 * runFrac + 8, sc * 8 * runFrac, 0))
-			AddBoneAng(ent, "ValveBiped.Bip01_Spine2", Angle(18 + atkFrac * 16, -sc * 8 * runFrac, -4))
-			AddBoneAng(ent, "ValveBiped.Bip01_Head1",  Angle(14 + sc * 8, -14 + math.cos(t * 1.9) * 12, 14))
-			AddBoneAng(ent, "ValveBiped.Bip01_L_UpperArm", Angle(-12 - atkFrac * (alt > 0 and 42 or 16) + sc * 12 * runFrac, 10, 8))
-			AddBoneAng(ent, "ValveBiped.Bip01_R_UpperArm", Angle(-12 - atkFrac * (alt < 0 and 42 or 16) - sc * 12 * runFrac, -10, -8))
-			AddBoneAng(ent, "ValveBiped.Bip01_L_Forearm",  Angle(0, 12 + atkFrac * 18, 0))
-			AddBoneAng(ent, "ValveBiped.Bip01_R_Forearm",  Angle(0, -12 - atkFrac * 18, 0))
+			AddBoneAng(ent, "ValveBiped.Bip01_Spine1", Angle(14 * runFrac + 6, sc * 6 * runFrac, 0))
+			AddBoneAng(ent, "ValveBiped.Bip01_Spine2", Angle(14 + atkFrac * 14, -sc * 6 * runFrac, -4))
+			AddBoneAng(ent, "ValveBiped.Bip01_Head1",  Angle(12 + sc * 6, -10 + math.cos(t * 1.9) * 10, 10))
+			AddBoneAng(ent, "ValveBiped.Bip01_L_UpperArm", Angle(6, -18 - atkFrac * (alt > 0 and 42 or 16) + sc * 12 * runFrac, 4))
+			AddBoneAng(ent, "ValveBiped.Bip01_R_UpperArm", Angle(-6, -18 - atkFrac * (alt < 0 and 42 or 16) - sc * 12 * runFrac, -4))
+			AddBoneAng(ent, "ValveBiped.Bip01_L_Forearm",  Angle(0, -22 - atkFrac * 18, 0))
+			AddBoneAng(ent, "ValveBiped.Bip01_R_Forearm",  Angle(0, -22 - atkFrac * 18, 0))
 
 		elseif variant == "spitter" then
 			-- Heavy waddling bloated stride + dramatic neck-swell & forward heave on vomit/bile spit
@@ -122,17 +125,19 @@ if CLIENT then
 			AddBoneAng(ent, "ValveBiped.Bip01_Spine2", Angle(14 + isSpit * 18 + atkFrac * 14, -waddle * 6 * runFrac, 0))
 			AddBoneAng(ent, "ValveBiped.Bip01_Neck1",  Angle(-12 - isSpit * 20, 0, 0))
 			AddBoneAng(ent, "ValveBiped.Bip01_Head1",  Angle(-18 - isSpit * 14, math.sin(t * 0.9) * 8, -8))
-			AddBoneAng(ent, "ValveBiped.Bip01_L_UpperArm", Angle(4 + waddle * 10 * runFrac - atkFrac * 26, 8, 6))
-			AddBoneAng(ent, "ValveBiped.Bip01_R_UpperArm", Angle(4 - waddle * 10 * runFrac - atkFrac * 26, -8, -6))
+			AddBoneAng(ent, "ValveBiped.Bip01_L_UpperArm", Angle(6, -6 + waddle * 10 * runFrac - atkFrac * 28, 4))
+			AddBoneAng(ent, "ValveBiped.Bip01_R_UpperArm", Angle(-6, -6 - waddle * 10 * runFrac - atkFrac * 28, -4))
+			AddBoneAng(ent, "ValveBiped.Bip01_L_Forearm",  Angle(0, -10 - atkFrac * 14, 0))
+			AddBoneAng(ent, "ValveBiped.Bip01_R_Forearm",  Angle(0, -10 - atkFrac * 14, 0))
 
 		elseif variant == "blair" then
 			-- Towering gorilla-gallop sway + double-fisted ground-smash windup & wide sweeping claw arcs
 			local gal = math.sin(t * 0.9)
 			AddBoneAng(ent, "ValveBiped.Bip01_Spine2", Angle(14 + gal * 8 * runFrac + atkFrac * 28, gal * 10 * runFrac, gal * 7 * runFrac))
-			AddBoneAng(ent, "ValveBiped.Bip01_L_UpperArm", Angle(-12 - atkFrac * 48 + gal * 18 * runFrac, 12 + atkFrac * 16, 10))
-			AddBoneAng(ent, "ValveBiped.Bip01_R_UpperArm", Angle(-12 - atkFrac * 48 - gal * 18 * runFrac, -12 - atkFrac * 16, -10))
-			AddBoneAng(ent, "ValveBiped.Bip01_L_Forearm",  Angle(0, 10 + atkFrac * 16, 0))
-			AddBoneAng(ent, "ValveBiped.Bip01_R_Forearm",  Angle(0, -10 - atkFrac * 16, 0))
+			AddBoneAng(ent, "ValveBiped.Bip01_L_UpperArm", Angle(6, -14 - atkFrac * 48 + gal * 18 * runFrac, 4))
+			AddBoneAng(ent, "ValveBiped.Bip01_R_UpperArm", Angle(-6, -14 - atkFrac * 48 - gal * 18 * runFrac, -4))
+			AddBoneAng(ent, "ValveBiped.Bip01_L_Forearm",  Angle(0, -16 - atkFrac * 20, 0))
+			AddBoneAng(ent, "ValveBiped.Bip01_R_Forearm",  Angle(0, -16 - atkFrac * 20, 0))
 
 		elseif variant == "amalgam" then
 			-- Custom amalgam_thing_v4.mdl carries its own native bone animations; keep overlay subtle
