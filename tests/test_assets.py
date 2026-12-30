@@ -56,6 +56,39 @@ class TestAssets(unittest.TestCase):
 
         self.assertEqual(missing, [], "\n".join(missing))
 
+    def test_all_spawnmenu_items_and_maps_have_icons(self) -> None:
+        entities_dir = REPO_ROOT / "materials" / "entities"
+        existing = {p.stem for p in entities_dir.glob("*.png")}
+        missing: list[str] = []
+
+        for path in iter_lua_files():
+            text = path.read_text(encoding="utf-8", errors="replace")
+            for m in re.finditer(r'list\.Set\s*\(\s*"NPC"\s*,\s*"([^"]+)"', text):
+                npc_cls = m.group(1)
+                if npc_cls not in existing:
+                    missing.append(f"MISSING NPC icon: materials/entities/{npc_cls}.png")
+
+        for ent_file in sorted((REPO_ROOT / "lua" / "entities").rglob("*.lua")):
+            text = ent_file.read_text(encoding="utf-8", errors="replace")
+            if re.search(r"ENT\.Spawnable\s*=\s*true", text):
+                cls = ent_file.parent.name
+                if cls not in existing:
+                    missing.append(f"MISSING ENT icon: materials/entities/{cls}.png")
+
+        for wep_file in sorted((REPO_ROOT / "lua" / "weapons").rglob("*.lua")):
+            text = wep_file.read_text(encoding="utf-8", errors="replace")
+            if re.search(r"SWEP\.Spawnable\s*=\s*true", text):
+                cls = wep_file.parent.name
+                if cls not in existing:
+                    missing.append(f"MISSING SWEP icon: materials/entities/{cls}.png")
+
+        for bsp in sorted((REPO_ROOT / "maps").glob("*.bsp")):
+            thumb = REPO_ROOT / "maps" / "thumb" / f"{bsp.stem}.png"
+            if not thumb.exists():
+                missing.append(f"MISSING map thumb: maps/thumb/{bsp.stem}.png")
+
+        self.assertEqual(missing, [], "\n".join(missing))
+
 
 if __name__ == "__main__":
     unittest.main()
