@@ -19,8 +19,8 @@ jobs:
     name: Run Tier 1 test suite
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
-      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
         with:
           python-version: "3.12"
       - name: Run Tier 1 Python test suite
@@ -33,7 +33,7 @@ jobs:
     runs-on: ubuntu-latest
     environment: steam-workshop
     steps:
-      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
 
       - name: Verify required Steam Workshop secrets
         env:
@@ -52,7 +52,7 @@ jobs:
           fi
 
       - name: Pack & upload to Steam Workshop
-        uses: gmod-workshop/workshop-upload@8588ccf539eca957904547557454b4dd96bf5fa2
+        uses: gmod-workshop/workshop-upload@8588ccf539eca957904547557454b4dd96bf5fa2 # v1
         with:
           username: ${{ secrets.STEAM_USERNAME }}
           vdf: ${{ secrets.STEAM_VDF }}
