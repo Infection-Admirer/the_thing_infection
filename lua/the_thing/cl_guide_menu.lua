@@ -40,14 +40,18 @@ local GUIDE_TABS = {
 			},
 			{
 				title = "Factions & Witnessed Trust System",
-				body = "Use Utilities -> The Thing (or console: thing_set_faction rebel / combine / neutral) to switch allegiance. During active outbreaks, Combine and Resistance hold a temporary truce against Things. NPCs remember actions they witness: burning dormant corpses or severed limbs raises Trust, while breaking doors or hurting allies lowers it.",
+				body = "Use Utilities -> The Thing (or console: thing_set_faction rebel / combine / neutral) to switch allegiance. During active outbreaks, Combine and Resistance hold a temporary truce against Things. NPCs remember actions they witness: burning dormant corpses or severed limbs raises Trust, while breaking doors or hurting allies lowers it. Doomsday Preppers gain trust slower and no longer attack neutral bystanders unprovoked.",
+			},
+			{
+				title = "Player Death, Defibrillator & Thing-Corpse Revival",
+				body = "When killed by a Thing, players face the same 50/50 infected-corpse chance as NPCs. On death, press Space to die/respawn immediately or wait up to 20s (thing_defib_window) for a teammate or Doctor/Medic NPC to revive you with the Outpost Defibrillator. If you become a Thing corpse, you can press Space to die now or revive as a Thing in 10 seconds keeping your held weapons (toggleable via thing_player_corpse_revive).",
 			},
 		},
 	},
 	{
 		id = "variants",
 		label = "Thing Variants & Bosses",
-		subtitle = "12 distinct Thing forms, multiple visual looks per enemy, limb severing, and Play Dead ambushes.",
+		subtitle = "13 Thing forms, 3 Apex Bosses, Merge/Split biomass, limb severing, and Play Dead ambushes.",
 		cards = {
 			{
 				title = "Every Thing Has Multiple Looks",
@@ -66,8 +70,12 @@ local GUIDE_TABS = {
 				body = "Focus non-fire gunfire onto any Thing's arm or leg (toggleable via thing_limb_severing). Severed arms lose 12% melee damage and severed legs slow the Thing by 20% — AND the severed limb pops onto the floor, twitches, sprouts tendrils, and after 3 seconds mutates into a live crawling Severed Thing Limb (65 HP) that sprints and leaps at ankles! Burn fallen limbs immediately to destroy them.",
 			},
 			{
-				title = "Apex Bosses (Equal Power Level!)",
-				body = "High-biomass Things evolve 50/50 into one of two towering 1600+ HP Apex Bosses (both resist bullets heavily and shrug off fire panic faster):\n• Blair-Thing (1650 HP): Seismic Ground-Slam, Tendril Grapple Lash, multi-target Tendril Storm, door-smashing Bull-Rush Charge, 3-way bile barrage, Biomass Regeneration (stop with fire!), and Spider-Head/Limb bud-off.\n• Edvard-Adam Amalgam (1600 HP): Twin-headed bone-scythe titan with glass-shattering Sonic Terror Roar, leaping AoE Scythe Cleave, 5-shot Bile Fan, Biomass Fission (ejects 2 live Severed Limbs/Crawlers), and Devour Frenzy.",
+				title = "Apex Bosses & THE TRUE FORM",
+				body = "High-biomass Things evolve 50/50 into Blair-Thing or Edvard-Adam Amalgam. If a Boss gathers 10 Biomass (thing_trueform_biomass), it seeks an open area and mutates into THE TRUE FORM:\n• Blair-Thing (1650 HP): Seismic Ground-Slam, Tendril Grapple Lash, Tendril Storm, Bull-Rush Charge, Biomass Regeneration (stop with fire!), and bud-off.\n• Edvard-Adam Amalgam (1600 HP): Twin-headed bone-scythe titan with Sonic Terror Roar, leaping Scythe Cleave, 5-shot Bile Fan, Biomass Fission, and Devour Frenzy.\n• THE TRUE FORM (6x source boss HP, 5x size, immobile): Takes 120% fire damage (no burn effect!), custom Boss HUD bar, spawns Normal Things, Roars (15 dmg AoE), Vomits (75% delayed infect; blocked by intact Hazmat), Claw Swipes, and Grab-to-Biomass attacks.",
+			},
+			{
+				title = "Biomass Merge, Split & Husky AI",
+				body = "• Merge & Split (thing_merge_split_enable): Things can merge with custom animations (+1 Biomass) or split (-1 Biomass) to spawn another Thing. Every humanoid Thing also runs smooth per-variant procedural locomotion and attack animations.\n• Siberian Husky AI: Updated fight-and-flee behavior against threats and active Things.",
 			},
 			{
 				title = "Play Dead Ambushes (Tuned Rare)",
@@ -78,7 +86,7 @@ local GUIDE_TABS = {
 	{
 		id = "weapons",
 		label = "Weapons & Ammo Modes",
-		subtitle = "18 custom-modeled Outpost 31 SWEPs with ADS, timed ammo swaps, gun bash, and NPC support.",
+		subtitle = "26 custom-modeled Outpost 31 SWEPs, 38 custom ammo types, ADS, gun bash, and NPC support.",
 		cards = {
 			{
 				title = "Shotguns: 12G Pump & 4G Heavy (-24% Speed)",
@@ -89,8 +97,12 @@ local GUIDE_TABS = {
 				body = "Press B or E+R for a timed cylinder swap between 5 balanced loads:\n• .357 Magnum: Reliable 6-round all-rounder.\n• Hollow Point: High damage + flinch vs. unarmored Things (reduced vs. armor).\n• Incendiary: Fire-lethal rounds that ignite Things, corpses, fuelcans & detonate dynamite.\n• Armor-Piercing: Pierces Thing resistance & penetrates 1 target.\n• Ratshot: Fast 6-pellet CQC scatter (380u max range) ideal for Spider-Heads & Severed Limbs.",
 			},
 			{
+				title = "Rifles, Pistol, Dual-Wield & Tactical Gear",
+				body = "• Outpost 9mm Pistol, 5.56mm Assault Rifle, 7.62mm LMG & .308 Sniper Rifle: Each uses its own custom ammo type and box (plus the Universal Ammo Crate).\n• Dual 9mm Semi-Auto Pistols & Dual .357 Revolvers: Reduced accuracy with animated reloads. Dual Pistols fire left gun (LMB) & right gun (RMB). Use Middle Mouse (MMB) for Dual-Wield ADS.\n• Outpost Defibrillator: Revives dead NPCs or players within 20s (thing_defib_window). Careful — reviving an infected corpse cuts off their hands and turns them into a Thing corpse after 4s!\n• Outpost 31 Binoculars: Long-range scouting.",
+			},
+			{
 				title = "Fire, Explosives & Survival Gear",
-				body = "• M2 Napalm Flamethrower & Combine Plasma Flamer: Pressurized curving liquid-napalm jets.\n• CO2 Fire Extinguisher: Puts out fires on allies/world safely and earns +10 ally Trust.\n• Molotov Cocktail & Dynamite / Remote Detonator / C4: Fire-lethal crowd control & traps.\n• Outpost Survival Knife: Fast melee with custom hands.\n• Cellular Purge Serum (Cure): Cures infected NPCs or players.\n• Playable Thing SWEP: Granted automatically when you are assimilated (toggle disguise, transform, devour, smash doors!).",
+				body = "• M2 Napalm Flamethrower & Combine Plasma Flamer: Overhauled with selectable fire modes, projectiles, plasma fire, heat/venting gauge, and reload.\n• CO2 Fire Extinguisher: Puts out fires on allies/world safely and earns +10 ally Trust.\n• Molotov Cocktail & Dynamite / Remote Detonator / C4: Fire-lethal crowd control & traps.\n• Outpost Survival Knife: Fast melee with custom hands.\n• Cellular Purge Serum (Cure): Cures infected NPCs or players.\n• Playable Thing SWEP: Granted automatically when you are assimilated (toggle disguise, transform, devour, smash doors!).",
 			},
 		},
 	},
@@ -116,11 +128,11 @@ local GUIDE_TABS = {
 	{
 		id = "specialists",
 		label = "Specialists & CCTV Security",
-		subtitle = "9 specialized Outpost NPCs and live security camera surveillance.",
+		subtitle = "11 specialized Outpost NPCs (including Doctors/Medics) and live security camera surveillance.",
 		cards = {
 			{
 				title = "Outpost Specialist NPCs",
-				body = "• Outpost Scientist & Combine Hazmat Scientist: Escorted by armed guards; test nearby personnel and lure suspects (careful — if infected, they can lure isolated players too!).\n• Doomsday Prepper & Combine Hazmat Prepper: Heavily armed survivors.\n• Outpost Trapper & Combine Trapper: Place traps and fire incendiary rounds.\n• Combine Flameteam: Overwatch pyros with 55% fire resistance and plasma flamers.\n• Outpost Security Officer & Combine Security Officer: Posted at the CCTV Console; sprint to investigate camera alerts with 1450u range, Molotov throws, and incendiary rounds (.357 / AR2).",
+				body = "• Outpost Doctor & Combine Medic: Rush to revive dead uninfected NPCs and players within the 20s defibrillator window.\n• Outpost Scientist & Combine Hazmat Scientist: Escorted by armed guards; test nearby personnel and lure suspects (careful — if infected, they can lure isolated players too!).\n• Doomsday Prepper & Combine Hazmat Prepper: Heavily armed survivors (gain trust slower; no longer attack neutral bystanders randomly).\n• Outpost Trapper & Combine Trapper: Place traps and fire incendiary rounds.\n• Combine Flameteam: Overwatch pyros with 55% fire resistance and plasma flamers.\n• Outpost Security Officer & Combine Security Officer: Posted at the CCTV Console; sprint to investigate camera alerts with 1450u range, Molotov throws, and incendiary rounds (.357 / AR2).",
 			},
 			{
 				title = "Security Cameras & Console",
@@ -154,7 +166,7 @@ local GUIDE_TABS = {
 		cards = {
 			{
 				title = "Essential Keybinds & Commands",
-				body = "• B  or  E + R  — Timed ammo-type swap (Shotguns & .357 Revolver)\n• V  or  Middle Mouse  or  E + LMB  — Shotgun Gun Bash\n• RMB — Zero-centered ADS (Shotguns) / Secondary mode\n• +E — Interact with Outpost buttons, cameras, Hazmat suits & Petri Dishes\n• Z — Undo (ownership transfers properly across morphs & eruptions)\n• Console: thing_guide / thing_help — Re-open this Field Manual anytime\n• Console: thing_set_faction rebel | combine | neutral",
+				body = "• B  or  E + R  — Timed ammo-type swap (Shotguns & .357 Revolver)\n• V  or  Middle Mouse  or  E + LMB  — Shotgun Gun Bash\n• LMB / RMB — Dual Pistols fire left / right gun separately\n• Middle Mouse (MMB) — Dual-Wield ADS\n• RMB — Zero-centered ADS (rifles/shotguns) / Secondary mode\n• Space — Die / respawn immediately on death or Thing-corpse prompt\n• +E — Interact with Outpost buttons, cameras, Hazmat suits & Petri Dishes\n• Z — Undo (ownership transfers properly across morphs & eruptions)\n• Console: thing_guide / thing_help — Re-open this Field Manual anytime\n• Console: thing_set_faction rebel | combine | neutral\n• Server ConVars: thing_merge_split_enable, thing_trueform_biomass, thing_defib_window, thing_player_corpse_revive",
 			},
 		},
 		hasSettings = true,
@@ -276,7 +288,7 @@ function THE_THING.OpenGuideMenu(isFirstTime)
 		surface.DrawRect(0, 0, w, 4)
 		surface.SetDrawColor(COL_CARD_BORDER)
 		surface.DrawOutlinedRect(0, 0, w, h, 1)
-		draw.SimpleText("OUTPOST 31 FIELD MANUAL — THE THING INFECTION", "Trebuchet24", 18, 22, COL_TEXT, TEXT_ALIGN_LEFT, TEXT_ALIGN_CENTER)
+		draw.SimpleText("OUTPOST 31 FIELD MANUAL — THE THING INFECTION v" .. (THE_THING.Version or "1.1.0"), "Trebuchet24", 18, 22, COL_TEXT, TEXT_ALIGN_LEFT, TEXT_ALIGN_CENTER)
 		draw.SimpleText(isFirstTime and "FIRST-TIME ORIENTATION  •  ALL SYSTEMS & CONTROLS" or "COMPLETE FEATURE REFERENCE  •  TYPE thing_guide TO RE-OPEN", "DermaDefault", 19, 44, COL_MUTED, TEXT_ALIGN_LEFT, TEXT_ALIGN_CENTER)
 	end
 	local topClose = vgui.Create("DButton", frame)

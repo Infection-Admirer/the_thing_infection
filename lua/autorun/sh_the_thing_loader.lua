@@ -2,7 +2,7 @@
 -- Master shared loader
 
 THE_THING = THE_THING or {}
-THE_THING.Version = "1.0.0"
+THE_THING.Version = "1.1.0"
 
 if SERVER then
 	-- Network strings
